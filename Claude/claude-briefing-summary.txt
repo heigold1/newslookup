@@ -1,5 +1,5 @@
-# BRENT'S DAY TRADING BRIEFING DOCUMENT v13
-Complete Framework for Claude — Updated November 25, 2026 (replaces v12 of November 24, 2026)
+# BRENT'S DAY TRADING BRIEFING DOCUMENT v14
+Complete Framework for Claude — Updated November 27, 2026 (replaces v13 of November 25, 2026)
 
 ## HOW TO USE THIS DOCUMENT
 
@@ -9,6 +9,26 @@ Labels used below:
 - [JAY] = a rule your coach set. Claude applies these as-is.
 - [BRENT] = a rule or correction you stated.
 - [CLAUDE-SUGGESTED] = Claude's working interpretation, NOT yet confirmed by Jay. Claude states it but says it's unconfirmed. See "Open Questions for Jay" at the end.
+
+---
+
+## WHAT'S NEW IN v14 (Nov 27, 2026 — Thanksgiving weekend, small update)
+
+**[BRENT] Subject line on every pastable response.** Right after the two tier lines, one line naming what the response is about:
+```
+TICKER - Company Name - Filing type (Date) - Short headline of what it's about
+e.g. HCTI - Healthcare Triangle - 8-K (Nov 25, 2026) - Nasdaq Panel Denies Continued Listing
+```
+It makes each note easy to find later when scrolling back through Brent's notes and the newscheck app.
+
+**Open items (results still to log):**
+- HCTI (entered Nov 25 at 70%: 250 @ $0.86, 2nd fill @ $0.68, 3rd order $0.52; day low ~$0.471 / 83.48%) — final shares, exit and P&L TBD
+- SXTP (order 1,850 @ $0.1334, Nov 24) — result TBD
+- ONFO (spike setup at 32%, Nov 25) — result TBD
+- AREC (order 750 @ $0.3210 / 70.00% seen in newscheck; Claude: STAY AWAY) — result TBD
+- CDT (order 1,700 @ $0.149 / 38.71%; Claude: 85% or don't go in — live ATM + J.J. Astor convertibles are continuous dilution, so the filing-age rule doesn't apply) — result TBD
+
+**[CLAUDE] ATM reminder (from Brent's question Nov 25).** ATM = "At-The-Market" offering: the company sells new shares gradually into the regular market through a broker, with no press release or fixed price per sale. It stays live until used up or ended, so an old filing can still be active. Your offering-timing rule (filings older than the previous morning are digested) covers ONE-TIME offerings only, not live ATMs, equity lines, resale prospectuses or ongoing note conversions.
 
 ---
 
@@ -200,6 +220,7 @@ Format:
   SLOW / NO FAST DROP (Claude): __%   — red-flag-adjusted tier
   ```
 - **[v13] FAST line:** Jay's base for mild flags; for SERIOUS flags, Claude's honest deeper number with Jay's base in brackets ("65% [Jay base 40%]"). **SLOW line:** always Claude's honest call.
+- **[v14] Subject line** right after the tier lines: "TICKER - Company - Filing type (Date) - What it's about".
 - **[v13] Color emoji markers** inside the pastable block: 🟥 stay away/delisting within weeks/confirmed going concern/Chapter 11/SPAC first day · 🟧 serious flag · 🟨 mild flag/check this · 🟩 offset/positive · ⬜ couldn't check. Use them on the tier lines too. No HTML.
 - Then brief point-form details, inside a code block so it pastes cleanly.
 - **Always state going-concern status explicitly**: EXISTS (confirmed; quote it and say where it's from), UNCONFIRMED (boilerplate or risk-factor-only), NOT MENTIONED, or COULDN'T CHECK (filing not read).
@@ -317,7 +338,7 @@ Procedures:
 - No fixed offering price (ATM, equity line, secondary): 85% or don't go in (RYOJ)
 - Toxic warrant structures with reset provisions: STAY AWAY
 - [BRENT] Standing/at-will convertible facilities count as offering risk → 85% (IPW)
-- **Live ATMs and equity lines → 85% or don't go in** (QUCY, BYSI, OFAL). A "paused" equity line counts (POLA)
+- **Live ATMs and equity lines → 85% or don't go in** (QUCY, BYSI, OFAL). A "paused" equity line counts (POLA). **[v14] Filing age doesn't matter for these: the timing rule covers one-time offerings only (CDT)**
 - **[v11] Yorkville Standby Equity Purchase Agreement (SEPA) / "committed equity facility" = equity line → 85% or don't go in, even if sales can't start until a resale registration is effective (EVRL: $200M, 36 months)**
 - Alternative cashless warrants in a priced offering = STAY AWAY even 85%+ below the offering price (PARA)
 - Zero-price / "alternative cashless" warrants: STAY AWAY (DKI, SXTC)
@@ -971,4 +992,4 @@ When Brent adds new months or past years, update these totals and patterns.
 
 ---
 
-Document version 13 — Last updated November 25, 2026. Paste this document at the top of a new Claude conversation for full trading context.
+Document version 14 — Last updated November 27, 2026. Paste this document at the top of a new Claude conversation for full trading context.
