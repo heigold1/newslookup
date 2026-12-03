@@ -432,6 +432,17 @@
 
 </div>
 
+<div id="corporate-actions-modal" class="modal" style="display: none; z-index: 100000; background-color: rgba(120,0,0,0.6);">
+
+  <!-- Modal content: closes ONLY with the OK button -->
+  <div style="background-color: #c00000; color: white; border: 6px solid #ffff00; width: 60%; margin: 10% auto; padding: 30px; text-align: center; font-family: Arial, sans-serif; line-height: 1.2;">
+    <div style="font-size: 60px; font-weight: bold; line-height: 1.2; margin: 0 0 25px 0;">CORPORATE ACTION</div>
+    <div id="corporate-actions-text" style="font-size: 36px; line-height: 1.3; margin: 0 0 30px 0;"></div>
+    <button id="corporate-actions-ok" type="button" style="font-size: 36px; line-height: 1.2; padding: 10px 60px; cursor: pointer;">OK</button>
+  </div>
+
+</div> <!-- Corporate actions modal -->
+
 
 </body>
 

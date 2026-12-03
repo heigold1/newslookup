@@ -940,6 +940,8 @@ function prepareChatGPTQuestion(symbol, link)
     🟩 Green: offsets and positives
     ⬜ Grey: couldn't check / not applicable
 
+    Please make sure the entire answer is pastable (i.e. include the "FAST DROP", "SLOW / NO FAST DROP (Claude)" section in the pastable area as well)
+
 `
 
     ; 
@@ -1105,6 +1107,8 @@ Also, use the color emoji markers (🟥🟧🟨🟩⬜) in your pastable respons
 🟩 Green: offsets and positives
 ⬜ Grey: couldn't check / not applicable
 
+Please make sure the entire answer is pastable (i.e. include the "FAST DROP", "SLOW / NO FAST DROP (Claude)" section in the pastable area as well)
+
 `;
 
     document.getElementById("prepareChatGPT").value = message;
@@ -1164,6 +1168,8 @@ function prepareChatGPTMisc(link) {
     🟨 Yellow: mild flags or things to check
     🟩 Green: offsets and positives
     ⬜ Grey: couldn't check / not applicable
+
+    Please make sure the entire answer is pastable (i.e. include the "FAST DROP", "SLOW / NO FAST DROP (Claude)" section in the pastable area as well)
 
 
 `;
@@ -1302,6 +1308,17 @@ function prepareNoNewsChatGPT(symbol) {
 
     If you can't access SEC EDGAR directly because the SEC blocks automated requests unless they include a contact email, my contact email is brent@heigoldinvestments.com 
 
+    Also - can you please make your response pastable, so I can just paste it into my notes in my software? 
+
+    Also, use the color emoji markers (🟥🟧🟨🟩⬜) in your pastable response, to highlight things that need to be pointed out.  Here is the color key:
+
+    🟥 Red (white text): STAY AWAY, delisting dates within weeks, confirmed going concern, Chapter 11, SPAC first day
+    🟧 Orange: serious red flags (defaults, equity lines, delisting determinations, guidance cuts, toxic dilution)
+    🟨 Yellow: mild flags or things to check
+    🟩 Green: offsets and positives
+    ⬜ Grey: couldn't check / not applicable
+
+    Please make sure the entire answer is pastable (i.e. include the "FAST DROP", "SLOW / NO FAST DROP (Claude)" section in the pastable area as well)
 
     Let me know! 
 
@@ -2936,12 +2953,10 @@ claudeDump.sec.corporate_action = corporateActionsStocks[symbol] || null;
 
 
 
-for (var corporateSymbol in corporateActionsStocks)
+if (corporateActionsStocks.hasOwnProperty(symbol))
 {
-  if (symbol == corporateSymbol)
-  {
-    alert("CORPORATE ACTIONS ALERT!:\n\n" + corporateActionsStocks[corporateSymbol]); 
-  }
+  $("#corporate-actions-text").text(corporateActionsStocks[symbol]);
+  document.getElementById('corporate-actions-modal').style.display = "block";
 }
 
                       if ((parseInt(finalObject.industryCount) > 7) && (finalObject.industry != "Biotechnology"))
@@ -3634,6 +3649,11 @@ for (var corporateSymbol in corporateActionsStocks)
     $("#check-for-l-bars").click(function(){
         var notesModal = document.getElementById('check-for-l-bars');
             notesModal.style.display = "none"; 
+    }); 
+
+    // Corporate actions modal: closes ONLY with its OK button (clicking elsewhere does nothing)
+    $(document.body).on('click', '#corporate-actions-ok', function(){
+        document.getElementById('corporate-actions-modal').style.display = "none";
     }); 
 
 
