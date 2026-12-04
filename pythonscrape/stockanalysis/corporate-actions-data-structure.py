@@ -21,10 +21,30 @@ market_holidays = pd.to_datetime(market_holidays, format="%b %d, %Y")
 def trading_days_ago(past_date_str, holidays):
     past_date = pd.to_datetime(past_date_str, format="%b %d, %Y")
     current_date = pd.to_datetime(datetime.now().date())
+
+    # Future action: count trading days from tomorrow up to the action date, as a negative number
+    # (tomorrow = -1, three trading days out = -3)
+    if past_date > current_date:
+        upcoming_days = pd.bdate_range(
+            current_date + pd.Timedelta(days=1), past_date, freq="C", holidays=holidays
+        )
+        return -max(1, len(upcoming_days))
+
     business_days = pd.bdate_range(
         past_date, current_date, freq="C", holidays=holidays
     )
     return int(len(business_days) - 1)
+
+# ----------------------------
+# Wording helper: today / upcoming / past
+# ----------------------------
+def when_text(days, upcoming_label, past_text):
+    if days == 0:
+        return f"{upcoming_label} IS HAPPENING TODAY"
+    if days < 0:
+        n = -days
+        return f"{upcoming_label} HAPPENING IN {n} TRADING DAY{'S' if n != 1 else ''}"
+    return past_text
 
 # ----------------------------
 # Main logic
@@ -72,33 +92,37 @@ def create_data_structure():
 
             # ---- Reverse stock split ----
             if reverseSplitPattern.search(description):
-                symbolListOther[symbol] = (
-                    f"REVERSE SPLIT {days_difference} TRADING DAYS AGO!!!!!!!!!"
-                )
+                symbolListOther[symbol] = when_text(
+                    days_difference, "REVERSE SPLIT",
+                    f"REVERSE SPLIT {days_difference} TRADING DAYS AGO"
+                ) + "!!!!!!!!!"
                 symbolSet.discard(symbol)
                 continue
 
             # ---- Symbol change ----
             if action == "Symbol Change":
-                symbolListOther[symbol] = (
-                    f"SYMBOL CHANGE {days_difference} TRADING DAYS AGO!!! 38 PERCENT!!!"
-                )
+                symbolListOther[symbol] = when_text(
+                    days_difference, "SYMBOL CHANGE",
+                    f"SYMBOL CHANGE {days_difference} TRADING DAYS AGO"
+                ) + "!!! 38 PERCENT!!!"
                 symbolSet.discard(symbol)
                 continue
 
             # ---- Newly listed ----
             if wasListedPattern.search(description):
-                symbolListOther[symbol] = (
-                    f"WAS LISTED {days_difference} TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!"
-                )
+                symbolListOther[symbol] = when_text(
+                    days_difference, "LISTING",
+                    f"WAS LISTED {days_difference} TRADING DAYS AGO"
+                ) + "!!! AT LEAST 38 PERCENT!!!"
                 symbolSet.discard(symbol)
                 continue
 
             # ---- Spinoff ----
             if spunOffPattern.search(description):
-                symbolListOther[symbol] = (
-                    f"NEW SYMBOL AS OF {days_difference} TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!"
-                )
+                symbolListOther[symbol] = when_text(
+                    days_difference, "NEW SYMBOL",
+                    f"NEW SYMBOL AS OF {days_difference} TRADING DAYS AGO"
+                ) + "!!! AT LEAST 38 PERCENT!!!"
                 symbolSet.discard(symbol)
                 continue
 
