@@ -1,5 +1,5 @@
-# BRENT'S DAY TRADING BRIEFING DOCUMENT v15
-Complete Framework for Claude — Updated December 2, 2026 (replaces v14 of November 27, 2026)
+# BRENT'S DAY TRADING BRIEFING DOCUMENT v16
+Complete Framework for Claude — Updated December 4, 2026 (replaces v15 of December 2, 2026)
 
 ## HOW TO USE THIS DOCUMENT
 
@@ -9,6 +9,22 @@ Labels used below:
 - [JAY] = a rule your coach set. Claude applies these as-is.
 - [BRENT] = a rule or correction you stated.
 - [CLAUDE-SUGGESTED] = Claude's working interpretation, NOT yet confirmed by Jay. Claude states it but says it's unconfirmed. See "Open Questions for Jay" at the end.
+
+---
+
+## WHAT'S NEW IN v16 (Dec 4, 2026)
+
+**[BRENT] Tier lines now go INSIDE the pastable code block.** Brent copies the whole response straight into the newscheck app, so the "FAST DROP (Jay)" / "SLOW / NO FAST DROP (Claude)" lines must be in the SAME pastable block as the rest of the point-form details, not above it. Effective immediately, applied from TLYS onward (Dec 2-3 session).
+
+**[JAY, via Brent] A stock that already dropped heavily the previous day gets a 40% floor, even on stale/repeated news.** If a stock is already down big from the day before, and "today's news" turns out to be just a re-disclosure or continuation of yesterday's already-digested event, Jay's floor is still AT LEAST 40% — not the deeper no-news tiers. Reasoning: having ANY known reason for the drop (even a stale/repeating one) is safer than a genuinely unexplained no-news drop, where the real fear is "what news is lurking in the background that's making investors panic." Reserve the deep no-news tiers (52.5%/68.5%) for drops with truly no identifiable explanation at all.
+
+**[CONFIRMED PATTERN] OHLC "0 days traded" feed errors — now seen twice (RML, ABTC).** Both RML (earlier session) and ABTC (Dec 3) showed "0 days traded" from the OHLC feed despite having real, long trading histories. This is a data-coverage gap in the feed/provider, not a reliable signal of an actual new listing or SPAC first day. Always verify via Yahoo/Nasdaq/web search before assuming a new-listing/SPAC situation — especially for a ticker that looks otherwise ordinary or well-established.
+
+**[BRENT, CRITICAL — RETO lesson, Dec 4] Don't chase no-news drops in the premarket.** Brent entered RETO (Asian, no-news, 85%) with both tier orders filling back-to-back in the premarket with no bounce in between — a "bloodbath." Minutes later, $2.00/share offering news printed, and the stock kept falling to $0.55 (-94.7%). The news was already baked into the move before it was public — the market knew before Brent did. **New standing rule: premarket is specifically when lurking/undisclosed news is most likely to surface (an offering, an SEC action, etc.), so a no-news fast drop filling in the premarket carries materially more risk than the identical pattern during regular hours.** A deep drop (85%+) does NOT cancel out this timing risk — if anything, an already-deep no-news drop happening in the premarket should raise suspicion further, not read as reassurance ("nothing could possibly go wrong at 85% down" was the reasoning that didn't hold up).
+
+**[CLAUDE-SUGGESTED, from RETO] Back-to-back tier fills with no bounce in between = a possible real-information signal.** When tier 2 fills within seconds of tier 1, with no bounce at all in between, that's different from a normal fast-moving panic drop — it suggests the move may be driven by real (not-yet-public) information rather than ordinary panic selling. Consider holding off on any further tier/averaging down when this pattern shows up, rather than treating it as "just a fast version of normal."
+
+**[BRENT] Asian no-news entry floor bumped to 90%** (from 85% as used in practice; the table previously read 80% no-news/85% with-news). After RETO, Brent is setting his own Asian no-news entry at 90% going forward.
 
 ---
 
@@ -285,6 +301,9 @@ Procedures:
 27. **[v13] OHLC "no data" check:** "no_valid_symbols_provided" = unsupported symbol, not necessarily new. Verify on Yahoo/Nasdaq; foreign ADS secondary listings (RML) are a common cause.
 28. **[NEW, v15] Preclinical-only pipeline check for the no-news-scalp skip rule:** before applying Jay's group's no-news scalp, check not just "1-2 drugs/devices in human trials" but also whether the ENTIRE pipeline is preclinical/discovery-stage with nothing in human trials yet (VESI). Either profile skips the scalp.
 29. **[NEW, v15] Recent-financing check on acquirer/M&A headlines:** a clean-looking "acquirer = 40%" headline can sit on top of an undisclosed recent toxic/VWAP-linked convertible note from a separate filing (IMCC). Check the filer's recent financings before defaulting to the clean tier; flag as a risk factor, not a confirmed cause.
+30. **[NEW, v16] Prior-day-drop floor check:** before applying a deep no-news tier, check whether the stock already dropped heavily the day before and "today's news" is just stale/re-disclosed. If so, Jay's floor is 40% minimum, not the deeper no-news tiers — a known (even stale) reason beats a genuinely unexplained drop.
+31. **[NEW, v16] Premarket timing check on no-news drops:** flag when a no-news fast-drop order is filling in the premarket specifically — this is when undisclosed/lurking news is most likely to surface before the open (RETO). Don't treat depth-of-drop as a substitute for this check.
+32. **[NEW, v16] Back-to-back-fill-with-no-bounce check:** if a second tier order fills within seconds of the first with no bounce in between, flag it — may indicate the move is driven by real (not-yet-public) information rather than ordinary panic selling (RETO).
 
 ---
 
@@ -306,7 +325,7 @@ Procedures:
 ### Asian Stocks
 - **Asian countries: China, Taiwan, Hong Kong, Japan, Korea, Macau, Singapore, Malaysia, Thailand**
 - **[JAY, v6] Several Asian officer/director names = Asian stock, even with a US address (CENN)**
-- No significant news: 80%
+- No significant news: 90% [BRENT, v16 — bumped from 85%-in-practice (doc previously read 80%) after RETO]
 - Significant news (reverse split, offering, delisting, ticker change, partnership, any news): 85%
 - **[JAY] Asian tier takes precedence over every other rule**
 - **[JAY, v5] Asian stock with a share offering: enter 85% below the offering price** (RYOJ, Nov 19 2026: live equity line, no fixed price → 85%)
@@ -892,6 +911,14 @@ New cases from the Nov 27 - Dec 2, 2026 session (v15):
 - IMCC (IM Cannabis) — revisited: definitive agreement to acquire 51% of Space Defense Innovations (Polish UAS reseller); financed in stock/pre-funded warrants/seller loan/EUR 2.3M convertible credit line; separate Sep 23 424B5 (655,000 sh @ $2.00 vs $4.14 close, heavy dilution) was too old to be relevant; separate Nov 4 toxic convert ($1.2M, 15% OID, VWAP-floor $0.1449, ratchet warrants, quarterly refresh option) is the closer, though not confirmed-causal, candidate for the -67.7% swing.
 - OLOX (Olenox Industries) — News Search Prompt: thorough check (SEC filings, Benzinga/TradingView/StockTitan/Stocktwits) found no after-hours/premarket catalyst; most recent relevant items were a Dec 1 PR (tied to the UP day) and Nov 20 share issuance (old context, no fresh cash/news) → honest "couldn't find any news" answer.
 
+New cases from the Dec 3-4, 2026 session (v16):
+- CURV (Torrid Holdings) — Q3: net LOSS $(0.06) vs $(0.01) expected (-700% surprise), revenue miss 5.49%, revenue down ~6.6% YoY → Jay 50% (net-loss default) / Claude 55% (major miss + declining comps). Stock gapped to -32% premarket, blew through both tiers.
+- FRHC (Freedom Holding) — SEC filed a fraud complaint (SDNY) against the company and CEO Timur Turlov (misled investors on overseas brokerage, booked ~$4B in unrecorded customer-securities liabilities); officer-and-director bar sought → 🟥 STAY AWAY (confirmed SEC-charge category working as designed).
+- VBIO (Valion Bio) — exiting CDMO subsidiary (Velocity Bioworks), ~50% opex cut, pivot to lead drug candidate Entolimod; same story appeared under two separate prompts (Yahoo, then Seeking Alpha) minutes apart → Jay 40% / Claude 52.5%; good example of recognizing a duplicate/same-story prompt before re-analyzing from scratch.
+- GIXI (GIX Internet) — subsidiary Quantum X Labs quantum-resistant-encryption milestone PR (Israel-domiciled, not Asian); no financial red flags, but reclassified from a bare "positive PR, no play" read to the standing "miscellaneous news updates: 40%" category per Brent's catch → Jay 40% / Claude 45-50%.
+- ELRY (Elroy Air) — SEC link provided actually resolved to an unrelated company's (Air Products and Chemicals) 8-K — ticker/filing mismatch caught before any analysis (Procedure #1).
+- **RETO — the headline case, see "What's New in v16" above.** Asian, no-news, entered 84.47% ($1.61), 2nd tier 30% under at $1.12 filled seconds later with no bounce, then $2.00/share offering news printed minutes after — stock fell to $0.55 (-94.7%). Exited ~$0.60. Produced: the premarket no-news caution rule, the back-to-back-fill-no-bounce flag, and Brent's own Asian no-news floor bump to 90%.
+
 ---
 
 ## TECH TOOLS
@@ -1027,7 +1054,7 @@ See v6 for the full multi-year (2017-2025) journal history — carried forward u
 
 **THE MULTI-YEAR PATTERN (2023-2025):** win rate stays ~71-72% every year, but one average loss = 4-6 average wins. Each year, the 5-6 worst trades ≈ the entire yearly loss. The fix is not a higher win rate — it's removing the handful of blowups:
 1. Any S-1/EFFECT/424B/offering filing from the previous day's morning or later
-2. News stocks in the premarket → 85-90%
+2. News stocks in the premarket → 85-90%. **[v16] Extends to NO-news stocks too: a no-news fast drop filling in the premarket carries extra risk, since that's when undisclosed/lurking news is most likely to surface (RETO, Dec 4) — don't let drop depth alone substitute for this check.**
 3. Miscellaneous/"good" news → skip
 4. No-news healthcare → deeper than 19%
 5. Multiple orders on a selloff day → go 10%+ deeper
@@ -1041,9 +1068,10 @@ See v6 for the full multi-year (2017-2025) journal history — carried forward u
 13. **[v12] Over-caution in the other direction: marking up a net-income-equivalent stock for a non-cash impairment despite a strong balance sheet (SHOE). Missing a good fill is a cost too.**
 14. **[v13] Entering a stock on its last days before delisting because the tier looked deep and an entry was approved (HCTI). A delisting within a week has no floor; the override beats every tier and every approval.**
 15. **[NEW, v15] Missing a pipeline-count edge case: a preclinical-only biotech slipping through the no-news-scalp skip rule because it technically had "0 drugs in human trials" rather than "1-2" (VESI). Rules written for one specific pattern can leave an adjacent gap — check the spirit of the rule, not just its literal wording.**
+16. **[NEW, v16] An 85%-deep Asian no-news drop filling in the premarket with no bounce between tiers, followed minutes later by $2.00/share offering news (RETO, -94.7% final): depth of drop isn't a substitute for the premarket-timing check — reasoning like "85% down, nothing could possibly go wrong" is exactly the trap. Asian no-news floor bumped to 90%; premarket no-news caution and the back-to-back-fill flag both added.**
 
 When Brent adds new months or past years, update these totals and patterns.
 
 ---
 
-Document version 15 — Last updated December 2, 2026. Paste this document at the top of a new Claude conversation for full trading context.
+Document version 16 — Last updated December 4, 2026. Paste this document at the top of a new Claude conversation for full trading context.

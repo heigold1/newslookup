@@ -1657,16 +1657,24 @@ function calcAll(){
       finalNumSharesRounded -= roundSharesOptionValue; 
     }
 
-    // if the final number of shares is less than 50 (i.e. 0), then we're going to just start over again and 
-    //  round it to the nearest 10 
+    // Under 100 shares: start over and round DOWN to the nearest 10.
+    // Under 10 shares: 5 shares if we can afford 5, otherwise 2 shares (the minimum).
+    // Only goes over #amountSpending when even 2 shares cost more than it.
 
     if (finalNumSharesRounded < 100)
     {
         finalNumShares = $("#amountSpending").val()/$("#entryPrice").val(); 
         finalNumSharesRounded = (Math.floor(finalNumShares/10)*10); 
-        if (finalNumSharesRounded < 5)
+        if (finalNumSharesRounded < 10)
         {
-          finalNumSharesRounded = 5; 
+          if (finalNumShares >= 5)
+          {
+            finalNumSharesRounded = 5; 
+          }
+          else
+          {
+            finalNumSharesRounded = 2; 
+          }
         }
     }
 
@@ -3279,11 +3287,11 @@ if (corporateActionsStocks.hasOwnProperty(symbol))
 
    $("#asian_stocks").click(function(){
 
-      $("#entryPercentage").val("84.5"); 
+      $("#entryPercentage").val("90"); 
       $("#amountSpending").val("120"); 
 
       var yesterdaysClose = $('#yestCloseText').val(); 
-      var newPrice = yesterdaysClose - (yesterdaysClose*84.5/100); 
+      var newPrice = yesterdaysClose - (yesterdaysClose*90/100); 
       if (yesterdaysClose > 1.00){
         newPrice = newPrice.toFixed(2);         
       }
