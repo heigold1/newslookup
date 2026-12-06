@@ -129,6 +129,72 @@ function fetchDelistingCheck(symbol) {
     });
 }
 
+
+// ---------- YESTERDAY'S BLOW-OFF CHECK (Jay's "leave it alone" pattern) ----------
+// e.g. RETO Thu Dec 3: $85.00 high -> $10.37 close, halted 36 times (22 after noon), offering the next morning.
+// Any stock: a pink red-flag box. Asian stock: also the big red modal (OK only).
+// Every hit is logged once per symbol per day to logs/blowoff-warnings.log, to compare against Jay's recaps.
+var BLOWOFF_DROP_PCT       = 50;     // yesterday's close at least this % below yesterday's high
+var BLOWOFF_MIN_HALTS      = 2;      // at least this many halts yesterday
+var BLOWOFF_AFTERNOON_HALT = true;   // any halt at/after 12:00 PM ET yesterday also counts
+
+function runBlowoffCheck(symbol) {
+    var dump  = claudeDump;                                   // the lookup this check belongs to
+    var ymd   = function (b) { return new Date(b.x).toISOString().slice(0, 10); };
+    var today = cdNyParts(Date.now() / 1000).ymd;
+    var bars  = $.grep((dump.marketstack && dump.marketstack.ohlc) || [],
+                       function (b) { return b && b.x && ymd(b) < today; });     // finished trading days only
+    if (!bars.length) return;                                 // no daily price history - nothing to check
+
+    var y   = bars[0];                                        // the previous trading day
+    var day = ymd(y);
+
+    var finish = function (halts) {                           // halts = {count, after_noon, times} or null if the check failed
+        if (dump !== claudeDump) return;                      // a newer lookup has started - ignore this one
+
+        var px      = function (v) { v = +v; return "$" + (v < 1 ? v.toFixed(4) : v.toFixed(2)); };
+        var dropPct = (+y.h > 0) ? (y.h - y.c) / y.h * 100 : 0;
+        var parts   = [];
+
+        if (dropPct >= BLOWOFF_DROP_PCT)
+            parts.push(px(y.h) + " HIGH \u2192 " + px(y.c) + " CLOSE (\u2212" + dropPct.toFixed(0) + "%)");
+        if (halts && (halts.count >= BLOWOFF_MIN_HALTS || (BLOWOFF_AFTERNOON_HALT && halts.after_noon > 0)))
+            parts.push("HALTED " + halts.count + "\u00D7" + (halts.after_noon ? " (" + halts.after_noon + " AFTER NOON)" : ""));
+        if (!parts.length) return;                            // nothing fired
+        if (!halts) parts.push("HALT CHECK FAILED - CHECK BY HAND");
+
+        var when    = cdDayLabel(day).toUpperCase();
+        var text    = "BLOW-OFF " + when + ": " + parts.join(" \u00B7 ");
+        var ac      = dump.yahoo && dump.yahoo.asian_check;
+        var isAsian = !!(ac && (ac.country_is_asian || (ac.description_countries || []).length));
+
+        dump.blowoff = {day: day, text: text, asian: isAsian, halts: halts};
+        addRedFlag(text);
+
+        if (isAsian) {
+            $("#blowoff-text").text(when + ": " + parts.join(" \u00B7 "));
+            document.getElementById('blowoff-modal').style.display = "block";
+        }
+
+        var logKey = "blowoffLogged-" + today + "-" + symbol;       // log each symbol once per day
+        try { if (localStorage.getItem(logKey)) return; localStorage.setItem(logKey, "1"); } catch (e) {}
+        fetch('log-blowoff.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ symbol: symbol, level: isAsian ? "modal" : "flag", text: text })
+        });
+    };
+
+    $.ajax({
+        url: "halts-for-date.php",
+        data: {symbol: symbol, date: day},
+        dataType: "json",
+        timeout: 30000,
+        success: function (res) { finish(res && res.ok ? res : null); },
+        error:   function ()    { finish(null); }
+    });
+}
+
 // ---------- ASIAN NAMES IN THE NEWS ----------
 // The profile check (proxy.php) only sees the company's own officers. This one reads the NEW headlines, the fetched
 // article text and the recent 8-K press releases - e.g. board members or a merger partner's people named in a release.
@@ -2567,6 +2633,8 @@ $(function() {
               if (finalObject.red_flags === true) addRedFlag(finalObject.red_flag_text);
               else renderRedFlags();                                        // shows NO RED FLAGS if nothing else has been added
 
+              runBlowoffCheck(cdSym);                                       // yesterday's blow-off pattern (daily bar + halts)
+
               cikNumber = finalObject.cik; 
 
               $("#cik").html(cikNumber); 
@@ -3666,6 +3734,11 @@ if (corporateActionsStocks.hasOwnProperty(symbol))
     // Corporate actions modal: closes ONLY with its OK button (clicking elsewhere does nothing)
     $(document.body).on('click', '#corporate-actions-ok', function(){
         document.getElementById('corporate-actions-modal').style.display = "none";
+    }); 
+
+    // Blow-off modal: closes ONLY with its OK button (clicking elsewhere does nothing)
+    $(document.body).on('click', '#blowoff-ok', function(){
+        document.getElementById('blowoff-modal').style.display = "none";
     }); 
 
 
