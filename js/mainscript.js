@@ -154,25 +154,35 @@ function runBlowoffCheck(symbol) {
 
         var px      = function (v) { v = +v; return "$" + (v < 1 ? v.toFixed(4) : v.toFixed(2)); };
         var dropPct = (+y.h > 0) ? (y.h - y.c) / y.h * 100 : 0;
-        var parts   = [];
+        var p       = bars[1];                                // the day before yesterday, for the close-to-close move
+        var dayPct  = (p && +p.c > 0) ? (y.c - p.c) / p.c * 100 : null;
+        var parts   = [];                                     // each part: [main words, small detail shown in brackets]
 
         if (dropPct >= BLOWOFF_DROP_PCT)
-            parts.push(px(y.h) + " HIGH \u2192 " + px(y.c) + " CLOSE (\u2212" + dropPct.toFixed(0) + "%)");
+            parts.push(["FELL " + dropPct.toFixed(0) + "% FROM ITS DAILY HIGH", px(y.h) + " \u2192 " + px(y.c)]);
         if (halts && (halts.count >= BLOWOFF_MIN_HALTS || (BLOWOFF_AFTERNOON_HALT && halts.after_noon > 0)))
-            parts.push("HALTED " + halts.count + "\u00D7" + (halts.after_noon ? " (" + halts.after_noon + " AFTER NOON)" : ""));
+            parts.push(["HALTED " + halts.count + "\u00D7", halts.after_noon ? halts.after_noon + " after noon" : ""]);
         if (!parts.length) return;                            // nothing fired
-        if (!halts) parts.push("HALT CHECK FAILED - CHECK BY HAND");
+        if (!halts) parts.push(["HALT CHECK FAILED - CHECK BY HAND", ""]);
+
+        // show the close-to-close move first (display only - it doesn't decide whether the warning fires)
+        if (dayPct !== null)
+            parts.unshift([(dayPct >= 0 ? "UP " : "DROPPED ") + Math.abs(dayPct).toFixed(0) + "% FROM THE PREVIOUS DAY'S CLOSE", px(p.c) + " \u2192 " + px(y.c)]);
+
+        var esc    = function (s) { return $("<div>").text(s).html(); };
+        var asText = function (pt) { return pt[0] + (pt[1] ? " (" + pt[1] + ")" : ""); };
+        var asHtml = function (pt) { return esc(pt[0]) + (pt[1] ? " <span style='font-size: 65%; font-weight: normal;'>(" + esc(pt[1]) + ")</span>" : ""); };
 
         var when    = cdDayLabel(day).toUpperCase();
-        var text    = "BLOW-OFF " + when + ": " + parts.join(" \u00B7 ");
+        var text    = "BLOW-OFF " + when + ": " + $.map(parts, asText).join(" \u00B7 ");
         var ac      = dump.yahoo && dump.yahoo.asian_check;
         var isAsian = !!(ac && (ac.country_is_asian || (ac.description_countries || []).length));
 
         dump.blowoff = {day: day, text: text, asian: isAsian, halts: halts};
-        addRedFlag(text);
+        addRedFlag(text, "BLOW-OFF " + esc(when) + ": " + $.map(parts, asHtml).join(" &middot; "));
 
         if (isAsian) {
-            $("#blowoff-text").text(when + ": " + parts.join(" \u00B7 "));
+            $("#blowoff-text").html(esc(when) + ":<br>" + $.map(parts, asHtml).join("<br>"));
             document.getElementById('blowoff-modal').style.display = "block";
         }
 
