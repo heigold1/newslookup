@@ -7,6 +7,7 @@ require_once './Market/MarketClient.class.php';
 require_once("simple_html_dom.php"); 
 require_once("country-codes.php");
 require_once('red-flag-check.php');
+require_once('regex-street-insider.php');          // for tidyRedLabels() - rounded news labels
 
 libxml_use_internal_errors(true);
 
@@ -1107,7 +1108,7 @@ else if ($which_website == "yahoo")
           }
 
 
-          $descriptionRegex = preg_replace($chineseCityArray, '<br><br><span style="font-size: 45px; background-color: red; color:black"><b>&nbsp; $1</b></span>$1</span>', $descriptionRegex);
+          $descriptionRegex = preg_replace($chineseCityArray, '<br><br><span style="display: inline-block; font-size: 45px; font-weight: bold; line-height: 1.1; background-color: red; color: black; padding: 2px 14px; margin: 4px 0; border-radius: 12px;">$1</span> $1', $descriptionRegex);
           $descriptionRegex .= '<button onclick="prepareChineseJay(\'' . $symbol . '\',\''. addslashes($ceo). '\',\'' . addslashes($description) . '\')">Prepare Chinese Question</button>';   
 
 
@@ -1136,16 +1137,16 @@ else if ($which_website == "yahoo")
           if ($ceoHasChineseSurname || $descriptionContainsAsianCountry || $asianCheck['country_is_asian']) {
 
             if ($ceoRaw == null) {
-                    $ceo = '<br><br><span style="font-size: 50px; background-color: red;">
+                    $ceo = '<br><br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
                     <a target="_blank" href="https://www.etrade.wallst.com/etrade-web/fundamentals?symbol=' . $symbol . '">
                     CEO - NULL - CHECK E*TRADE</a></span>'; 
                 } else {
-                  $ceo = '<br><br><span style="font-size: 55px; background-color: red;">CEO ' . $ceoRaw . '</span>'; 
+                  $ceo = '<br><br><span style="display: inline-block; font-size: 55px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">CEO ' . $ceoRaw . '</span>'; 
                 }
 
             } elseif ($ceoRaw == null) {
 
-                $ceo = '<br><br><span style="font-size: 50px; background-color: red;">
+                $ceo = '<br><br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
                 <a target="_blank" href="https://www.etrade.wallst.com/etrade-web/fundamentals?symbol=' . $symbol . '">
                 CEO - NULL - CHECK E*TRADE</a></span>'; 
             }
@@ -1690,8 +1691,7 @@ else if ($which_website == "yahoo")
 
       $cikNumbers = '&nbsp;&nbsp;<a target="_blank" href="https://www.sec.gov/files/company_tickers.json">CIKs</a>';
 
-    
-
+      $finalReturn = tidyRedLabels($finalReturn);          // rounded labels in the Yahoo Finance / Seeking Alpha news only
 
       $finalReturn = $yahooDates . $returnCompanyName . $companyWebsite . $sectorCountry . $returnYesterdaysClose . $preMarketYesterdaysClose[0] . "<br>" . "<div style='display: inline-block;'>" . /* $yesterdayVolumeHTML . */ $currentVolumeHTML .  /* $volumeRatioHTML . */ $avgVol10days . /* $avgVolYahoo . */ $company_profile . $yahoo_main_page . $fidelity .  $message_board . $google . $nasdaqInfo . $streetInsider . $streetInsiderScrape . $splits . $marketStackOHLC . $seekingAlpha . $otcMarkets . $financialModelingPrep . $eTrade . $cikNumbers . '<table width="700px"><tr width="575px">' . $finalReturn . '</tr></table>' . $googleNewsFlag . $googleNewsHtmlDOM[0];  
 

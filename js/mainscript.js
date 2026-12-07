@@ -2806,9 +2806,12 @@ $(function() {
 
               if ((country.search(/United States/i) < 0) || (country.search(/ALPHA/) > 0))
               {
-                  document.getElementById('country').style.fontSize = "60px"; 
-                  document.getElementById('country').style.backgroundColor = "red";
-                  document.getElementById('country').style.height = "60px"; 
+                  // foreign stock: one big rounded red pill, always on one line
+                  document.getElementById('country').style.cssText =
+                      "display: block; width: fit-content; max-width: 100%; box-sizing: border-box; height: auto; " +
+                      "font-size: 40px; font-weight: bold; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; " +
+                      "background-color: red; border: 4px solid #ffff00; border-radius: 14px; padding: 4px 18px; margin: 4px 0;";
+                  $("#country a").css("color", "black");
               }
               else 
               {

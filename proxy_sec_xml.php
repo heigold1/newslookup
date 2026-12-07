@@ -607,7 +607,7 @@ function getStreetInsider($symbol, $yesterdayDays)
 
     // split the clean list back off (works for both fresh scrapes and cached rows)
     $siParts = explode("<!--CLEAN_SI_JSON-->", $streetInsiderNews, 2);
-    $streetInsiderNews = $siParts[0];
+    $streetInsiderNews = tidyRedLabels($siParts[0]);       // also tidies copies cached before the tidy-up existed
     $GLOBALS['streetInsiderClean'] = (count($siParts) == 2) ? json_decode($siParts[1], true) : null;
 
     return "<div style='height: 250px; width: 100%; overflow-y:auto; border-style: double !important; border-color: black !important; color: black;'>" . $streetInsiderNews . "</div>"; 
@@ -678,7 +678,7 @@ function getSecFilings($symbol, $originalSymbol, $yesterdayDays, $cikNumber, $se
           'filings' => isset($tableData['clean']) ? $tableData['clean'] : array()
       );
 
-      return $tableData['message'];  
+      return tidyRedLabels($tableData['message']);       // rounded labels in the SEC filings table
 
 } // end of getSecFilings
 

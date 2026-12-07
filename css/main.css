@@ -410,3 +410,16 @@ li.indent{
   background-color: #f4f4f4;
   font-weight: bold;
 }
+
+/* ---- rounded highlights: day cells, volumes, recovery %, Bigcharts box ---- */
+.historical_data_days,
+.volume_label,
+#day_1_recovery {
+	border-radius: 6px;
+	padding: 0 2px;
+}
+
+#td_bigcharts_change {
+	border-radius: 10px;
+	padding: 4px 8px;
+}

@@ -222,9 +222,43 @@ function regexStreetInsider($streetInsiderNews)
   $streetInsiderNews = preg_replace('/ definitive agreement/i', '<span style="font-size: 40px; background-color:red; color:black; "><b>DEVINITIVE AGREEMENT - CHECK FOR SHARE PRICE.</b></span>&nbsp;', $streetInsiderNews); 
   $streetInsiderNews = preg_replace('/ pivotal study/i', '<span style="font-size: 40px; background-color:red; color:black; "><b>PIVOTAL STUDY - PHASE 3 </b></span>&nbsp;', $streetInsiderNews);  
 
+  $streetInsiderNews = tidyRedLabels($streetInsiderNews);
 
   return $streetInsiderNews;
 
+}
+
+// Tidies every coloured label (red, green, yellow, ...): one rounded box, no overlapping lines, no stray blocks.
+// Safe to run more than once - each label is only tidied once.
+function tidyRedLabels($html)
+{
+  return preg_replace_callback(
+      '/<(span|div) style="([^"]*background-color: ?(?:red|yellow|orange|lightgreen|lightblue|#00ff00)\b[^"]*)">(.*?)<\/\1>/is',
+      function ($m) {
+          $inner = $m[3];
+          $lead  = '';
+          if (preg_match('/^\s*(?:<br\s*\/?>\s*)+/i', $inner, $b)) {                          // leading line breaks go outside the box
+              $lead  = '<br>';
+              $inner = substr($inner, strlen($b[0]));
+          }
+          $inner = preg_replace('/\s*(?:<br\s*\/?>\s*)+/i', ' ', $inner);                    // one line: line breaks become spaces
+          $inner = preg_replace('/^((?:\s*<b>)?)(?:\s|&nbsp;)+/i', '$1', $inner);           // no leading coloured space
+          $size  = 0;
+          $style = preg_replace_callback('/font-size:\s*(\d+)px/i', function ($f) use (&$size) {   // cap big labels at 36px so they fit on one line
+              $size = min((int) $f[1], 36);
+              return 'font-size: ' . $size . 'px';
+          }, $m[2]);
+          $big   = ($size >= 25);
+          $style = rtrim(trim($style), '; ') . '; display: inline-block; line-height: 1.15; margin: 3px 0;'
+                 . ($big ? ' border-radius: 12px; padding: 2px 12px;' : ' border-radius: 8px; padding: 1px 6px;');
+          if ($big && strlen(trim(html_entity_decode(strip_tags($inner)))) <= 30) {
+              $style .= ' white-space: nowrap;';                                             // short big labels never split, e.g. CHECK FOR OFFERING
+          }
+          // data-tidy goes before style, so this pattern never matches the same label twice
+          return $lead . '<' . $m[1] . ' data-tidy="1" style="' . $style . '">' . $inner . '</' . $m[1] . '>';
+      },
+      $html
+  );
 }
 
 
