@@ -14,7 +14,7 @@ $secCompanyName = preg_replace("/<.*?>/", "", $secCompanyName);
 $cikNumber = $_GET['cikNumber']; 
 $checkSec = $_GET['checkSec']; 
 
-$yesterdayDays = 1;
+require_once(__DIR__ . '/yesterday-days.php');     // sets $yesterdayDays
 
 fopen("cookies.txt", "w");
 

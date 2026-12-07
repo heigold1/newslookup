@@ -10,7 +10,7 @@ require_once('red-flag-check.php');
 
 libxml_use_internal_errors(true);
 
-$yesterdayDays = 1;
+require_once(__DIR__ . '/yesterday-days.php');     // sets $yesterdayDays
 
 error_reporting(1);
 //ini_set('display_errors', 1);

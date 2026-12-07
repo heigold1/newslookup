@@ -2521,6 +2521,32 @@ $(function() {
 
             fetchMarketstackData(original_symbol);
 
+            // ---------- Y. CLOSE FALLBACK ----------
+            // No E*TRADE quote (expired OAuth token or an error)? Use Marketstack's daily close instead,
+            // and colour the box orange so you know it didn't come from E*TRADE.
+            $("#yestCloseText").css("background-color", "").attr("title", "");
+            if (claudeDump.etrade.error || !(parseFloat($("#yestCloseText").val()) > 0)) {
+                var msYmd    = function (b) { return new Date(b.x).toISOString().slice(0, 10); };
+                var msToday  = cdNyParts(Date.now() / 1000).ymd;
+                var msBars   = (claudeDump.marketstack && claudeDump.marketstack.ohlc) || [];
+                var msNow    = new Date();
+                var afterOne = msNow.getHours() > 13 || (msNow.getHours() === 13 && msNow.getMinutes() > 0);   // same 1 PM switch as the E*TRADE code
+                var msBar    = null;
+
+                $.each(msBars, function (i, b) {                  // newest first
+                    if (!b || !(+b.c > 0)) return true;
+                    var d = msYmd(b);
+                    if (afterOne ? d <= msToday : d < msToday) { msBar = b; return false; }
+                });
+
+                if (msBar && (!afterOne || msYmd(msBar) === msToday || msNow.getDay() === 0 || msNow.getDay() === 6)) {   // weekends: the last bar is Friday's
+                    $("#yestCloseText").val(+msBar.c < 1 ? (+msBar.c).toFixed(4) : (+msBar.c).toFixed(2))
+                        .css("background-color", "orange")
+                        .attr("title", "From Marketstack (" + msYmd(msBar) + " close) - E*TRADE quote not available");
+                    claudeDump.etrade.yest_close_fallback = {source: "marketstack", day: msYmd(msBar), close: +msBar.c};
+                }
+            }
+
             $("div#left_top_container").css("background-color", "#F3F3FF");
 
             $("#entryPercentage").focus();     
