@@ -2432,7 +2432,7 @@ $(function() {
                   dayOneRecovery = parseFloat(returnedObject.day_1_recovery);
                   if ((dayOneRecovery < 5.00) || (dayOneLow > 10))
                   {
-                      $("#day_1_recovery").css({'background-color' : 'red', 'font-size' : '25px'});
+                      $("#day_1_recovery").css({'background-color' : 'red', 'font-size' : '18px'});
                       $("#day1_low").css({'background-color' : 'red'});
                       $("#day1_low").fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300);
                       $("#day_1_recovery").fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300).fadeOut(300).fadeIn(300);

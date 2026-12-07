@@ -251,9 +251,6 @@ function tidyRedLabels($html)
           $big   = ($size >= 25);
           $style = rtrim(trim($style), '; ') . '; display: inline-block; line-height: 1.15; margin: 3px 0;'
                  . ($big ? ' border-radius: 12px; padding: 2px 12px;' : ' border-radius: 8px; padding: 1px 6px;');
-          if ($big && strlen(trim(html_entity_decode(strip_tags($inner)))) <= 30) {
-              $style .= ' white-space: nowrap;';                                             // short big labels never split, e.g. CHECK FOR OFFERING
-          }
           // data-tidy goes before style, so this pattern never matches the same label twice
           return $lead . '<' . $m[1] . ' data-tidy="1" style="' . $style . '">' . $inner . '</' . $m[1] . '>';
       },
