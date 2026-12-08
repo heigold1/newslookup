@@ -137,6 +137,7 @@ function fetchDelistingCheck(symbol) {
 var BLOWOFF_DROP_PCT       = 50;     // yesterday's close at least this % below yesterday's high
 var BLOWOFF_MIN_HALTS      = 2;      // at least this many halts yesterday
 var BLOWOFF_AFTERNOON_HALT = true;   // any halt at/after 12:00 PM ET yesterday also counts
+var BLOWOFF_RUNUP_PCT      = 50;     // yesterday's high must be at least this % above the previous close (Jay: the chasers at the top)
 
 function runBlowoffCheck(symbol) {
     var dump  = claudeDump;                                   // the lookup this check belongs to
@@ -149,12 +150,18 @@ function runBlowoffCheck(symbol) {
     var y   = bars[0];                                        // the previous trading day
     var day = ymd(y);
 
+    // Jay's pattern starts with a big run-up: the high must be well above the previous close
+    // (no previous day, e.g. a brand-new listing? use that day's open instead)
+    var p     = bars[1];
+    var base  = (p && +p.c > 0) ? +p.c : +y.o;
+    var runUp = (base > 0) ? (y.h - base) / base * 100 : 0;
+    if (runUp < BLOWOFF_RUNUP_PCT) return;                    // no run-up - a plain drop isn't a blow-off
+
     var finish = function (halts) {                           // halts = {count, after_noon, times} or null if the check failed
         if (dump !== claudeDump) return;                      // a newer lookup has started - ignore this one
 
         var px      = function (v) { v = +v; return "$" + (v < 1 ? v.toFixed(4) : v.toFixed(2)); };
         var dropPct = (+y.h > 0) ? (y.h - y.c) / y.h * 100 : 0;
-        var p       = bars[1];                                // the day before yesterday, for the close-to-close move
         var dayPct  = (p && +p.c > 0) ? (y.c - p.c) / p.c * 100 : null;
         var parts   = [];                                     // each part: [main words, small detail shown in brackets]
 
@@ -168,6 +175,9 @@ function runBlowoffCheck(symbol) {
         // show the close-to-close move first (display only - it doesn't decide whether the warning fires)
         if (dayPct !== null)
             parts.unshift([(dayPct >= 0 ? "UP " : "DROPPED ") + Math.abs(dayPct).toFixed(0) + "% FROM THE PREVIOUS DAY'S CLOSE", px(p.c) + " \u2192 " + px(y.c)]);
+
+        // the run-up goes first - it's the start of the story (display only; the gate above already checked it)
+        parts.unshift(["RAN UP " + runUp.toFixed(0) + "% ABOVE THE " + (p ? "PREVIOUS DAY'S CLOSE" : "DAY'S OPEN"), px(base) + " \u2192 " + px(y.h)]);
 
         var esc    = function (s) { return $("<div>").text(s).html(); };
         var asText = function (pt) { return pt[0] + (pt[1] ? " (" + pt[1] + ")" : ""); };

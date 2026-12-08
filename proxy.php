@@ -531,9 +531,9 @@ function getTradeHalts()
       $symbol = trim($feed_item->title); 
       $reasonCode = trim($child->ReasonCode); 
 
-      if (strpos($symbol, '-') !== false || strpos($symbol, '.') !== false) {
+        if (!preg_match('/^[A-Za-z]+$/', $symbol)) {          // skip anything that isn't plain letters (SLG$!, ABC.W, XYZ-P, ...)
           continue;
-      }
+        }
 
 
       // ---- Pull the fields needed for red-row detection ----
