@@ -37,7 +37,9 @@ function removeHonorifics($name, $honorifics) {
             $name = trim(substr($name, strlen($title)));
         }
     }
-    return $name;
+    // Remove degrees/suffixes at the END: "KangJyh Lee Ph.D." -> "KangJyh Lee", "Mary Kim, CPA, MBA" -> "Mary Kim"
+    $name = preg_replace('/(?:,?\s+(?:Ph\.?\s?D\.?|M\.?D\.?|J\.?D\.?|CPA|CFA|MBA|Esq\.?|Jr\.?|Sr\.?|II|III|IV))+\s*$/i', '', $name);
+    return trim($name);
 }
 
 
@@ -1139,13 +1141,16 @@ else if ($which_website == "yahoo")
               $secInsiders = getSecInsiders($cik);
 
               // same person in either order: "Mr. Gerald T. Proehl" == "Proehl Gerald T"
+              // same person despite order, spacing or degrees: "KangJyh Lee Ph.D." == "Lee Kang Jyh"
               $nameKey = function ($n) {
                   $t = preg_split('/[^a-z]+/', strtolower($n), -1, PREG_SPLIT_NO_EMPTY);
                   $t = array_filter($t, function ($w) {
-                      return strlen($w) > 1 && !in_array($w, array('mr', 'mrs', 'ms', 'dr', 'jr', 'sr', 'ii', 'iii', 'phd', 'md'));
+                      return strlen($w) > 1 && !in_array($w, array('mr', 'mrs', 'ms', 'dr', 'prof', 'jr', 'sr', 'ii', 'iii', 'iv',
+                                                                    'phd', 'ph', 'md', 'jd', 'cpa', 'cfa', 'mba', 'esq'));
                   });
-                  sort($t);
-                  return implode(' ', $t);
+                  $letters = str_split(implode('', $t));
+                  sort($letters);
+                  return implode('', $letters);
               };
               $seen = array();
               foreach ($otherExecutives as $exec) {
@@ -1201,7 +1206,7 @@ else if ($which_website == "yahoo")
           $descriptionRegex .= '<button onclick="prepareChineseJay(\'' . $symbol . '\',\''. addslashes($ceo). '\',\'' . addslashes($description) . '\')">Prepare Chinese Question</button>';   
 
 
-          $chineseSurnames = ["Li", "Wang", "Zhang", "Liu", "Chen", "Yang", "Huang", "Zhao", "Wu", "Zhou", "Xu", "Sun", "Ma", "Hu", "Gao", "Lin", "He", "Guo", "Luo", "Deng", "Long", "Kwan", "Yau", "Ho", "Tsu", "Qian", "Jie", "Tuo", "Ze", "Dongye", "Dao", "Du", "Zhi", "Xu", "Di", "Bo", "Du", "Duan", "Gao", "Cai", "Xiyong", "Hou", "Xiao", "Sui", "Ming", "Mei", "Phua", "Wing", "Fung", "Siu", "Lu", "Pun", "Ping", "Xiaoyan", "Mi", "Jin", "Chow", "Ching", "Chang", "Chan", "Kim", "Ly", "Zhai", "Yin", "Yan", "You", "Jiulong", "Yu", "Ngan", "Cheng", "Wong", "Hang", "Song", "Jinghua", "Xykis", "Zhaoying", "Lim", "Woon", "Ngee", "Tan", "Wook", "Suk", "Lee", "Kau", "Hwang", "Kan", "Teh", "Lau", "Tak", "Kee", "Chooi", "Phing", "Wai", "Jang", "Chai", "Zhamu", "Fang", "Teo", "Cheong", "Jia", "Jin", "Yee", "Won", "Hiew", "Gan", "Yong", "Sheng", "Tan", "Chuang", "Tang", "Gu", "Shao-Lee", "Chiao-Chieh", "Yinying", "Feng", "Ouyang", "Qi", "Zhu", "Shi", "Jiang", "Wei", "Tian", "Dong", "Liang", "Xie", "Cao", "Zeng", "Peng", "Shen", "Yuan", "Qin", "Xue", "Tao", "Ren", "Kong", "Mao", "Hao", "Leung", "Tsang", "Yip", "Kwok", "Cheung", "Ng", "Lam", "Chu", "Tse", "Fong", "Kwong", "Nguyen", "Tran", "Pham"];
+          $chineseSurnames = ["Li", "Wang", "Zhang", "Liu", "Chen", "Yang", "Huang", "Zhao", "Wu", "Zhou", "Xu", "Sun", "Ma", "Hu", "Gao", "Lin", "He", "Guo", "Luo", "Deng", "Long", "Kwan", "Yau", "Ho", "Tsu", "Qian", "Jie", "Tuo", "Ze", "Dongye", "Dao", "Du", "Zhi", "Xu", "Di", "Bo", "Du", "Duan", "Gao", "Cai", "Xiyong", "Hou", "Xiao", "Sui", "Ming", "Mei", "Phua", "Wing", "Fung", "Siu", "Lu", "Pun", "Ping", "Xiaoyan", "Mi", "Jin", "Chow", "Ching", "Chang", "Chan", "Kim", "Ly", "Zhai", "Yin", "Yan", "You", "Jiulong", "Yu", "Ngan", "Cheng", "Wong", "Hang", "Song", "Jinghua", "Xykis", "Zhaoying", "Lim", "Woon", "Ngee", "Tan", "Wook", "Suk", "Lee", "Kau", "Hwang", "Kan", "Teh", "Lau", "Tak", "Kee", "Chooi", "Phing", "Wai", "Jang", "Chai", "Zhamu", "Fang", "Teo", "Cheong", "Jia", "Jin", "Yee", "Won", "Hiew", "Gan", "Yong", "Sheng", "Tan", "Chuang", "Tang", "Gu", "Shao-Lee", "Chiao-Chieh", "Yinying", "Feng", "Ouyang", "Qi", "Zhu", "Shi", "Jiang", "Wei", "Tian", "Dong", "Liang", "Xie", "Cao", "Zeng", "Peng", "Shen", "Yuan", "Qin", "Xue", "Tao", "Ren", "Kong", "Mao", "Hao", "Leung", "Tsang", "Yip", "Kwok", "Cheung", "Ng", "Lam", "Chu", "Tse", "Fong", "Kwong", "Nguyen", "Tran", "Pham", "Liao", "Park", "Choi", "Kang", "Yoon", "Cho", "Shin", "Kwon", "Hsu", "Tsai", "Hsieh", "Hsiao", "Chiu", "Kuo", "Lai", "Chou"];
 
           $surnamePattern = "/\b(" . implode("|", $chineseSurnames) . ")\b/i";
 
@@ -1230,16 +1235,23 @@ else if ($which_website == "yahoo")
           if ($ceoHasChineseSurname || $descriptionContainsAsianCountry || $asianCheck['country_is_asian']) {
 
             if ($ceoRaw == null) {
-                    $ceo = '<br><br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
+                    $ceo = '<br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
                     <a target="_blank" href="https://www.etrade.wallst.com/etrade-web/fundamentals?symbol=' . $symbol . '">
                     CEO - NULL - CHECK E*TRADE</a></span>'; 
                 } else {
-                  $ceo = '<br><br><span style="display: inline-block; font-size: 55px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">CEO ' . $ceoRaw . '</span>'; 
+                  $ceo = '<br><span style="display: inline-block; font-size: 55px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">CEO ' . $ceoRaw . '</span>'; 
                 }
+
+                // small line under the CEO box: which officer/director names look Asian
+                $ceo .= '<br><span style="font-size: 16px; font-weight: bold; color: #b00000;">Asian-pattern surnames: '
+                      . (count($asianMatchedNames)
+                            ? htmlspecialchars(implode(', ', $asianMatchedNames))
+                            : 'none')
+                      . ' <span style="font-weight: normal; color: #555;">(of ' . count(array_unique($allNames)) . ' officers/directors checked)</span></span>';
 
             } elseif ($ceoRaw == null) {
 
-                $ceo = '<br><br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
+                $ceo = '<br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
                 <a target="_blank" href="https://www.etrade.wallst.com/etrade-web/fundamentals?symbol=' . $symbol . '">
                 CEO - NULL - CHECK E*TRADE</a></span>'; 
             }

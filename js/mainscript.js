@@ -130,6 +130,67 @@ function fetchDelistingCheck(symbol) {
 }
 
 
+// ---------- SPAC MERGER CHECK (spac-check.php) - background, at the start of every lookup ----------
+// Built after AGXI (Dec 9 2026): merged with Athena Technology Acquisition Corp. II one week earlier - a loss.
+// Merged within SPAC_MODAL_DAYS: big red modal (OK only) + pink box. Within SPAC_FLAG_DAYS: pink box only.
+// Older (e.g. HYLN 2020, LCID 2021): Claude dump only.
+var SPAC_FLAG_DAYS  = 365;
+var SPAC_MODAL_DAYS = 90;
+
+function runSpacCheck(symbol) {
+    var dump = claudeDump;                                   // the lookup this check belongs to
+    dump.spac = {status: "loading"};
+    $.ajax({
+        url: "spac-check.php",
+        data: {symbol: symbol},
+        dataType: "json",
+        timeout: 30000,
+        success: function (res) {
+            if (dump !== claudeDump) return;                 // a newer lookup has started - ignore this one
+            if (!res || !res.ok) {
+                dump.spac = {status: "failed", error: (res && res.error) || "unknown error"};
+                addRedFlag("SPAC CHECK FAILED - CHECK BY HAND");
+                return;
+            }
+            res.status = "done";
+            dump.spac = res;
+            if (!res.is_spac) return;
+
+            var days = res.days_ago;
+            if (days !== null && days > SPAC_FLAG_DAYS) return;    // merged long ago - Claude dump only
+
+            var esc    = function (s) { return $("<div>").text(s).html(); };
+            var ago    = (days === null) ? "" : (days <= 0 ? "TODAY" : (days === 1 ? "1 DAY AGO" : days + " DAYS AGO"));
+            var parts  = [];                                  // each part: [main words, small detail shown in brackets]
+            if (res.former_name)         parts.push(["FORMERLY \u201C" + res.former_name + "\u201D", res.renamed ? "renamed " + res.renamed : ""]);
+            if (res.unit_tickers.length) parts.push(["SPAC UNITS " + res.unit_tickers.join(", "), ""]);
+            if (res.warrants.length)     parts.push(["WARRANTS " + res.warrants.join(", "), ""]);
+            if ($.inArray("industry code 6770 Blank Checks", res.signals) !== -1) parts.push(["STILL A BLANK-CHECK SHELL", "SEC industry code 6770"]);
+            var forms = $.map(res.merger_forms, function (n, f) { return n + "\u00D7 " + f; });
+            if (forms.length)            parts.push(["MERGER FILINGS", forms.join(", ") + " in the last 2 years"]);
+
+            var asText = function (pt) { return pt[0] + (pt[1] ? " (" + pt[1] + ")" : ""); };
+            var asHtml = function (pt) { return esc(pt[0]) + (pt[1] ? " <span style='font-size: 65%; font-weight: normal;'>(" + esc(pt[1]) + ")</span>" : ""); };
+            var head   = "SPAC MERGER" + (ago ? " " + ago : "");
+
+            addRedFlag(head + ": " + $.map(parts, asText).join(" \u00B7 "),
+                       esc(head) + ": " + $.map(parts, asHtml).join(" &middot; "));
+
+            if (days !== null && days <= SPAC_MODAL_DAYS) {
+                $("#spac-title").text(head);
+                $("#spac-text").html($.map(parts, asHtml).join("<br>"));
+                document.getElementById('spac-modal').style.display = "block";
+            }
+        },
+        error: function (xhr, textStatus, thrownError) {
+            if (dump !== claudeDump) return;
+            dump.spac = {status: "failed", error: "HTTP " + xhr.status + " " + (thrownError || textStatus)};
+            addRedFlag("SPAC CHECK FAILED - CHECK BY HAND");
+        }
+    });
+}
+
+
 // ---------- YESTERDAY'S BLOW-OFF CHECK (Jay's "leave it alone" pattern) ----------
 // e.g. RETO Thu Dec 3: $85.00 high -> $10.37 close, halted 36 times (22 after noon), offering the next morning.
 // Any stock: a pink red-flag box. Asian stock: also the big red modal (OK only).
@@ -695,6 +756,26 @@ function buildClaudeDump() {
              + (dl.flags.length ? $.map(dl.flags, function (f) { return f.text + (f.level === "info" ? " [more than a month away]" : ""); }).join(" | ") : "nothing found"));
         $.each(dl.errors, function (k, e) { L.push("Delisting check - SOURCE FAILED, not checked: " + e.source + " (" + e.error + ")"); });
     }
+
+    var sp = cd.spac;
+    if (!sp || sp.status === "loading") {
+        L.push("SPAC check: STILL LOADING - click CLAUDE DUMP again in a few seconds");
+    } else if (sp.status !== "done") {
+        L.push("SPAC check: FAILED (" + cdPlain(String(sp.error || "unknown error")) + ") - SPAC merger NOT checked");
+    } else if (!sp.is_spac) {
+        L.push("SPAC check (SEC EDGAR): no sign of a SPAC merger" + (sp.error ? " (" + sp.error + ")" : "")
+             + (sp.sic_desc ? " - SEC industry: " + sp.sic_desc : ""));
+    } else {
+        var spBits = [];
+        if (sp.former_name)         spBits.push("formerly \"" + sp.former_name + "\"" + (sp.renamed ? ", renamed " + sp.renamed + (sp.days_ago !== null ? " (" + sp.days_ago + " days ago)" : "") : ""));
+        if (sp.unit_tickers.length) spBits.push("SPAC units: " + sp.unit_tickers.join(", "));
+        if (sp.warrants.length)     spBits.push("warrants: " + sp.warrants.join(", "));
+        var spForms = $.map(sp.merger_forms, function (n, f) { return n + "x " + f; });
+        if (spForms.length)         spBits.push("merger filings (2 yrs): " + spForms.join(", "));
+        if (sp.sic_desc)            spBits.push("SEC industry now: " + sp.sic_desc);
+        L.push("SPAC check (SEC EDGAR): WENT PUBLIC VIA SPAC MERGER - " + spBits.join(" | "));
+    }
+
     L.push("Corporate action list: " + (sec.corporate_action || "none"));
     L.push("Industry: " + (sec.industry || "n/a") + " - " + (sec.industryCount || 0) + " stocks in this industry on my sector list");
     L.push("Pipeline check (healthcare industries only): "
@@ -2214,6 +2295,7 @@ $(function() {
 
           resetRedFlags();                          // empty red-flag panel for the new lookup
           fetchDelistingCheck(original_symbol);     // background - adds a pink box if the stock is being suspended/delisted
+          runSpacCheck(original_symbol);            // background - pink box (+ modal if fresh) if it went public via a SPAC merger
           markBackgroundChecksPending(claudeDump);  // grey "Still checking: news text, SEC press release" until they finish
 
           $("#left_bottom_container").html("");
@@ -3795,7 +3877,10 @@ if (corporateActionsStocks.hasOwnProperty(symbol))
         document.getElementById('blowoff-modal').style.display = "none";
     }); 
 
-
+    // SPAC modal: closes ONLY with its OK button
+    $(document.body).on('click', '#spac-ok', function(){
+        document.getElementById('spac-modal').style.display = "none";
+    }); 
 
     $(document.body).on('keyup', "#entryPercentage", function(){
 

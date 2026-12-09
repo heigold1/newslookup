@@ -457,6 +457,19 @@
 </div> <!-- Blow-off modal -->
 
 
+<div id="spac-modal" class="modal" style="display: none; z-index: 100000; background-color: rgba(120,0,0,0.6);">
+
+  <!-- Modal content: closes ONLY with the OK button -->
+  <div style="background-color: #c00000; color: white; border: 6px solid #ffff00; width: 60%; margin: 10% auto; padding: 30px; text-align: center; font-family: Arial, sans-serif; line-height: 1.2;">
+    <div id="spac-title" style="font-size: 54px; font-weight: bold; line-height: 1.2; margin: 0 0 20px 0;">SPAC MERGER</div>
+    <div id="spac-text" style="font-size: 32px; line-height: 1.3; margin: 0 0 15px 0;"></div>
+    <div style="font-size: 30px; font-weight: bold; line-height: 1.3; margin: 0 0 30px 0;">Fresh de-SPAC: redemptions, warrants and share unlocks can crush the price.</div>
+    <button id="spac-ok" type="button" style="font-size: 36px; line-height: 1.2; padding: 10px 60px; cursor: pointer;">OK</button>
+  </div>
+
+</div> <!-- SPAC modal -->
+
+
 </body>
 
 
