@@ -459,8 +459,13 @@ function cleanNewsItem($source, $title, $link, $pubDate)
     return $item;
 }
 
-// Asks E*TRADE for the current price and previous close of a list of symbols (25 per call).
-// Returns array('SYM' => array('current' => 1.23, 'prev_close' => 1.50)).
+// Same rule as the IB screener (C:\TWS API\...\MarketDataPanel.java): ((avg_volume > 200) && (symbol_length < 5) && (last > 0.10))
+// IB counts volume in lots of 100 shares, so 200 = 20,000 shares/day. E*TRADE's averageVolume is in plain shares.
+const HALT_MIN_AVG_VOLUME = 20000;   // halted stocks averaging this many shares/day or fewer are dropped (AGXI, Dec 2026)
+const HALT_MIN_PRICE      = 0.10;    // ...and so are ones trading at or below this price
+
+// Asks E*TRADE for the current price, previous close and average volume of a list of symbols (25 per call).
+// Returns array('SYM' => array('current' => 1.23, 'prev_close' => 1.50, 'avg_volume' => 250000)).
 // Symbols E*TRADE gives no usable price for are left out, so the caller keeps them (better than missing a real one).
 function getHaltQuotes($symbols)
 {
@@ -501,7 +506,9 @@ function getHaltQuotes($symbols)
             $ext  = haltQuoteNum($all->ExtendedHourQuoteDetail->lastPrice);
             $current = (!$regularHours && $ext > 0) ? $ext : $last;
             if ($sym !== '' && $prev > 0 && $current > 0) {
-                $quotes[$sym] = array('current' => $current, 'prev_close' => $prev);
+                $quotes[$sym] = array('current'    => $current,
+                                      'prev_close' => $prev,
+                                      'avg_volume' => (float) $all->averageVolume);   // shares/day (the "eTradeAVG" number)
             }
         }
     }
@@ -650,13 +657,22 @@ function getTradeHalts()
     // ---- only keep halted stocks that are DROPPING: ignore any whose current price is above yesterday's close ----
     $haltQuotes = getHaltQuotes(array_merge(array_keys($currentlyHalted), array_keys($resumingToday)));
 
+    // ---- and drop super-thin / sub-dime stocks, same as the IB screener (5+ letter symbols skip this, like the screener) ----
+    $haltTooThin = function ($s) use ($haltQuotes) {
+        if (strlen($s) >= 5 || !isset($haltQuotes[$s])) return false;     // no E*TRADE quote -> keep it (better than missing a real one)
+        return $haltQuotes[$s]['avg_volume'] <= HALT_MIN_AVG_VOLUME
+            || $haltQuotes[$s]['current']    <= HALT_MIN_PRICE;
+    };
+
     foreach (array_keys($currentlyHalted) as $s) {
-        if (isset($haltQuotes[$s]) && $haltQuotes[$s]['current'] >= $haltQuotes[$s]['prev_close']) {
+        if ($haltTooThin($s) ||
+            (isset($haltQuotes[$s]) && $haltQuotes[$s]['current'] >= $haltQuotes[$s]['prev_close'])) {
             unset($currentlyHalted[$s]);
         }
     }
     foreach (array_keys($resumingToday) as $s) {
-        if (isset($haltQuotes[$s]) && $haltQuotes[$s]['current'] >= $haltQuotes[$s]['prev_close']) {
+        if ($haltTooThin($s) ||
+            (isset($haltQuotes[$s]) && $haltQuotes[$s]['current'] >= $haltQuotes[$s]['prev_close'])) {
             unset($resumingToday[$s]);
         }
     }
