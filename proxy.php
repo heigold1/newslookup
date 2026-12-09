@@ -375,6 +375,51 @@ function getCikFromSec($symbol) {
 }
 
 
+// ---- Officers & directors from SEC insider filings (Form 3/4/5) ----
+// Used when Yahoo has no officer list. Returns [['name','role','date'], ...] for PEOPLE
+// who filed in the last $maxYears years (companies/funds like "Proehl Investment Ventures LLC" are skipped).
+function getSecInsiders($cik, $maxYears = 3) {
+    $cik = str_pad(preg_replace('/\D/', '', (string) $cik), 10, '0', STR_PAD_LEFT);
+    if ((int) $cik === 0) {
+        return array();
+    }
+
+    $ch = curl_init('https://www.sec.gov/cgi-bin/own-disp?action=getissuer&CIK=' . $cik);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_HTTPHEADER, ['User-Agent: Brent Heigold brent@heigoldinvestments.com']);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+    $html = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($html === false || $httpCode !== 200) {
+        return array();
+    }
+
+    // <tr><td><a href="...getowner...">NAME</a></td> <td>owner CIK</td> <td>YYYY-MM-DD</td> <td>ROLE</td>
+    preg_match_all(
+        '#<tr><td[^>]*><a href="/cgi-bin/own-disp\?action=getowner[^"]*">([^<]+)</a></td>\s*<td>.*?</td>\s*<td>(\d{4}-\d{2}-\d{2})</td>\s*<td>([^<]*)</td>#i',
+        $html, $rows, PREG_SET_ORDER
+    );
+
+    $cutoff        = date('Y-m-d', strtotime('-' . $maxYears . ' years'));
+    $entityPattern = '/\b(LLC|INC|CORP|CORPORATION|LTD|LIMITED|LP|L\.P|FUND|TRUST|CAPITAL|PARTNERS|HOLDINGS|VENTURES|MANAGEMENT|GROUP|ADVISORS|BANK)\b/i';
+
+    $insiders = array();
+    foreach ($rows as $r) {
+        $name = trim(html_entity_decode($r[1], ENT_QUOTES));
+        $role = trim(html_entity_decode($r[3], ENT_QUOTES));
+        if ($r[2] < $cutoff) continue;                    // left the company years ago
+        if (preg_match($entityPattern, $name)) continue;  // a company/fund, not a person
+        $insiders[] = array(
+            'name' => ucwords(strtolower($name), " -"),   // "PROEHL GERALD T" -> "Proehl Gerald T" (SEC puts last name first)
+            'role' => $role,
+            'date' => $r[2]
+        );
+    }
+    return $insiders;
+}
+
 function curl_get_contents($url)
 {
     $ch = curl_init();
@@ -1083,6 +1128,50 @@ else if ($which_website == "yahoo")
           $ceo = $yahooFinanceObject[0]['ceo']; 
           $ceoRaw = $yahooFinanceObject[0]['ceo']; 
           $otherExecutives = $yahooFinanceObject[0]['otherExecutives'];       
+
+          // ---- MERGE Yahoo officers + SEC insider filings (feeds the Asian surname check) ----
+          // Yahoo covers foreign issuers (exempt from SEC Form 3/4); SEC adds directors & 10% owners Yahoo misses.
+          $officersSource = 'yahoo';
+          if (!is_array($otherExecutives)) {
+              $otherExecutives = array();
+          }
+          if (!empty($cik) && $cik !== 'NOT_FOUND') {
+              $secInsiders = getSecInsiders($cik);
+
+              // same person in either order: "Mr. Gerald T. Proehl" == "Proehl Gerald T"
+              $nameKey = function ($n) {
+                  $t = preg_split('/[^a-z]+/', strtolower($n), -1, PREG_SPLIT_NO_EMPTY);
+                  $t = array_filter($t, function ($w) {
+                      return strlen($w) > 1 && !in_array($w, array('mr', 'mrs', 'ms', 'dr', 'jr', 'sr', 'ii', 'iii', 'phd', 'md'));
+                  });
+                  sort($t);
+                  return implode(' ', $t);
+              };
+              $seen = array();
+              foreach ($otherExecutives as $exec) {
+                  if (!empty($exec['name'])) {
+                      $seen[$nameKey($exec['name'])] = true;
+                  }
+              }
+
+              $secAdded = 0;
+              foreach ($secInsiders as $ins) {
+                  // CEO: Yahoo first (nicer name order), SEC only if Yahoo had none
+                  if (empty($ceoRaw) && preg_match('/\b(CEO|chief executive)/i', $ins['role'])) {
+                      $ceoRaw = $ins['name'];
+                      $ceo    = $ins['name'];
+                  }
+                  $k = $nameKey($ins['name']);
+                  if ($k === '' || isset($seen[$k])) continue;   // already on Yahoo's list
+                  $seen[$k] = true;
+                  $otherExecutives[] = array('title' => $ins['role'], 'name' => $ins['name']);
+                  $secAdded++;
+              }
+
+              if ($secAdded > 0) {
+                  $officersSource = (count($otherExecutives) > $secAdded) ? 'yahoo+sec' : 'sec';
+              }
+          }
           $description = $yahooFinanceObject[0]['description']; 
           $descriptionRegex = $description;
           $chineseCityArray = "/\b(china|japan|singapore|taiwan|malaysia|korea|hong kong)\b/i"; 
@@ -1131,7 +1220,11 @@ else if ($which_website == "yahoo")
               'country_is_asian'      => (bool) preg_match($chineseCityArray, $country . ' ' . $city),
               'description_countries' => array_values(array_unique(array_map('strtolower', $matches[0]))),
               'executives_checked'    => count(array_unique($allNames)),
-              'executives_matched'    => $asianMatchedNames   // surname match only - can include Western names like "Lee" or "Kim"
+              'executives_matched'    => $asianMatchedNames,  // surname match only - can include Western names like "Lee" or "Kim"
+              'officers_source'       => $officersSource,     // 'yahoo', 'sec' or 'yahoo+sec'
+              'executives_list'       => array_values(array_map(function ($e) {   // every officer/director checked, with title
+                  return trim(($e['name'] ?? '') . (!empty($e['title']) ? ' (' . $e['title'] . ')' : ''));
+              }, $otherExecutives))
           );
 
           if ($ceoHasChineseSurname || $descriptionContainsAsianCountry || $asianCheck['country_is_asian']) {
