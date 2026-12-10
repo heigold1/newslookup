@@ -3882,6 +3882,33 @@ if (corporateActionsStocks.hasOwnProperty(symbol))
         document.getElementById('spac-modal').style.display = "none";
     }); 
 
+
+    // ---------- YESTERDAY'S DROP vs ENTRY % ----------
+    // If yesterday dropped more than my entry % (e.g. dropped 75%, I want in at 25%), warn me:
+    // a stock that just fell 75% in a day can easily fall more than 25% today.
+    function checkDropVsEntry() {
+        var dayOneDrop = parseFloat($("#day1_low").text());          // e.g. -51.81
+        var entryPct   = parseFloat($("#entryPercentage").val());    // e.g. 50
+        if (isNaN(dayOneDrop) || isNaN(entryPct) || dayOneDrop >= 0) return;
+
+        if (Math.abs(dayOneDrop) > entryPct) {
+            $("#drop-vs-entry-text").html("Yesterday it dropped <b>" + Math.abs(dayOneDrop).toFixed(2) +
+                                          "%</b><br>Your entry is only <b>" + entryPct.toFixed(2) + "%</b>");
+            document.getElementById('drop-vs-entry-modal').style.display = "block";
+        }
+    }
+
+    // Entry buttons - bound after their own click handlers, so the % is already filled in when this runs
+    $("#asian_stocks, #asian_early, #net_loss_penny, #net_loss, #net_income_penny, #net_income, #entry_35, #entry_31, #entry_26").click(checkDropVsEntry);
+
+    // Typed into the Percent box - fires on Enter / Tab / clicking away, not on every keystroke
+    $("#entryPercentage").on('change', checkDropVsEntry);
+
+    // Drop-vs-entry modal: closes ONLY with its OK button
+    $(document.body).on('click', '#drop-vs-entry-ok', function(){
+        document.getElementById('drop-vs-entry-modal').style.display = "none";
+    });
+
     $(document.body).on('keyup', "#entryPercentage", function(){
 
 

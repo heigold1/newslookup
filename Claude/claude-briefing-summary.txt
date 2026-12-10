@@ -1,5 +1,5 @@
-# BRENT'S DAY TRADING BRIEFING DOCUMENT v16
-Complete Framework for Claude — Updated December 4, 2026 (replaces v15 of December 2, 2026)
+# BRENT'S DAY TRADING BRIEFING DOCUMENT v17
+Complete Framework for Claude — Updated December 9, 2026 (replaces v16 of December 4, 2026)
 
 ## HOW TO USE THIS DOCUMENT
 
@@ -9,6 +9,32 @@ Labels used below:
 - [JAY] = a rule your coach set. Claude applies these as-is.
 - [BRENT] = a rule or correction you stated.
 - [CLAUDE-SUGGESTED] = Claude's working interpretation, NOT yet confirmed by Jay. Claude states it but says it's unconfirmed. See "Open Questions for Jay" at the end.
+
+---
+
+## WHAT'S NEW IN v17 (Dec 9, 2026)
+
+**[BRENT] The ENTIRE pastable response must be inside the pastable code block — not just the two tier lines and headline.** Earlier sessions had the bullet-point details sitting outside the code block, which meant Brent had to paste two separate pieces into his notes software. From now on: tier lines, subject line, ALL point-form bullet details, and the going-concern statement all go inside ONE pastable block, top to bottom.
+
+**[CLAUDE-SUGGESTED, confirmed by Brent via VIVK] "No red flags found" news articles default to 40% miscellaneous news, not the 65%/90% no-news baseline.** The no-news floors (65% standard / 90% Asian) are for situations where there is genuinely NO explanation at all for the drop. If there IS a news article — even one with zero red flags, like a routine company press release or project-advancement update — that's a known, identifiable reason for the move, so it defaults to the standing "[JAY, v5] Miscellaneous news updates: 40%" tier instead. Don't confuse "no red flags in the article" with "no news."
+
+**[JAY, via Brent] For drug/FDA news where the trial phase can't be determined, default to Phase 3 (85%).** Phase 3 is closest to an approval decision and carries the most binary, account-moving risk, so when a headline or filing doesn't specify which phase is involved, treat it as the worst case rather than guessing lower.
+
+**[BRENT] Single-asset biotech + FDA regulatory setback = 85%, even without an outright trial failure.** COGT (Cogent Biosciences) case: FDA required a REMS/liver-safety program as a condition of approval for its lead drug (bezuclastinib), with the PDUFA date for that indication expected to be delayed — no actual trial failure, no confirmed severe adverse events, and the news came only through the company's own press release (no FDA document published). Even so, because Cogent is functionally a one-asset company, Brent set this at 85%, matching the standard "1-2 drugs in pipeline, bad news" category rather than treating the lack of a confirmed FDA document as a mitigating factor.
+
+**[CLAUDE-SUGGESTED] Net income vs. net loss earnings tiers, with red-flag adjustments.** Base defaults: net income miss = 40%, net loss = 50%. Confirmed red flags that should push below the base (toward 52.5% or lower) include: a cut to full-year or next-quarter guidance (especially a cut to the top AND bottom of a range), a swing to negative EBITDA guidance, a large EPS surprise miss (e.g. -100% or worse vs. consensus), or sector-wide demand weakness cited as the cause (discretionary pullback, etc.) stacking on top of the miss itself. Genuine offsetting positives (dividend maintained/increased, new buyback authorized, debt being paid down, YoY revenue growth despite the miss) can keep the tier from going lower than 52.5% even when a guidance cut is present. Worked examples this session: WOOF (net loss + guidance cut → 52.5%), MAMA (net loss + large EPS surprise miss, offset by YoY revenue growth → 52.5%), JILL (net income but weak/negative Q4 EBITDA guidance, offset by maintained dividend + new buyback → 52.5%).
+
+**[CONFIRMED PATTERN] Duplicate filings/articles continue to show up from two different feed paths (halts feed vs. screener).** Brent confirmed the mechanism this session: a filing sometimes shows up first in the halts feed (dismissed there), then again later in the main screener once the halt is released, with a different `?rand=` tracking parameter. This is a normal workflow quirk, not a data error — recognize same accession number / same underlying event and flag as a duplicate rather than re-researching from scratch (seen again with DRMA and SERA this session).
+
+**[BRENT, CRITICAL] Ticker/company name mismatches can hide in very similar-sounding names, not just wrong SEC links.** QXL (Quantum X Labs Inc, Nasdaq, Tel Aviv-based quantum computing company) vs. QUTX (Quantum X, Inc., OTC, Locust Valley NY-based fintech/crypto-adjacent company, formerly Two Hands Corporation) are two completely different companies with nearly identical names. An article headlined about "Quantum X" needs the exchange/ticker cross-checked, not just assumed to match the stock you're tracking — this is Procedure #1 territory but a new flavor of it (similar-name mismatch rather than bad SEC link resolution).
+
+**[BRENT] De-SPAC "first day" STAY AWAY rule reconfirmed twice more (AGXI business-combination-closing 8-K, TLWR headline).** Both followed the now-familiar pattern exactly — AGXI's combination closed Dec 1 and began trading Dec 2 with a large earnout/PIPE/warrant overhang and a 30-day shelf registration commitment; TLWR's own headline read "goes public via SPAC merger, raises $283M." Both tiered STAY AWAY with no exceptions. Also noted: a routine IR/conference-participation press release about an already-STAY-AWAY de-SPAC (AGXI fireside chat announcement) carries no red flags of its own, but does NOT soften the underlying STAY AWAY status — the article content and the stock's standing risk status are separate questions.
+
+**[BRENT] Confirmed going-concern + active toxic-dilution mechanism + Nasdaq non-compliance notice = "blood in the water," wait for an actual offering price rather than tiering now.** COSM (Cosmos Health) case: S-3/A amendment disclosed explicit going-concern language, a $200M shelf registration, an active 9% senior secured convertible note (ATW) with resale shares already registered, and an unresolved Nasdaq non-compliance notice. Brent's call: don't guess a tier pre-emptively here — wait for an actual priced offering or convertible-note conversion event, since that could reset the real "discount" entirely below any pre-guessed entry.
+
+**[CONFIRMED] Actual Chapter 7 bankruptcy filing = hard STAY AWAY, no tier applies at all.** DRMA (Dermata Therapeutics) filed Chapter 7 (not Chapter 11) liquidation, terminated all employees/officers, dissolved its board, and explicitly warned shareholders are unlikely to receive any payment. This is categorically different from a "deep discount" play — the company no longer functions as an operating business. No percentage tier applies; this is an automatic skip.
+
+**[JAY, via Brent] "Asian connections" checks should go beyond SEC domicile/country-of-incorporation — also check CEO/founder background, dual headquarters, and where the operations actually are.** AGXI (Ace Green Holdings / Ace Green Recycling) is a US-incorporated company, so a pure domicile check alone would miss it. But Jay flagged it as having Asian connections anyway, and he was right: CEO/Co-Founder Nishchay Chadha was born and raised in India and is based in Singapore; the company has dual headquarters in Houston AND Singapore; and most of its actual production facilities and expansion are in Thailand, India, and Taiwan. **New standing check: when evaluating a stock's "Asian-ness" for the Asian-floor rule, check (1) country of incorporation/SEC domicile, (2) CEO/founder nationality or primary base, (3) stated headquarters locations (a company can have TWO, one of which is in Asia even if the "official" HQ reads American), and (4) where the actual operations/facilities/expansion are concentrated — not just the registrant's legal address.** Any of these alone can be enough to warrant treating a stock as Asian-connected for entry-floor purposes, even when the SEC filer itself is a US corporation.
 
 ---
 
@@ -1074,4 +1100,4 @@ When Brent adds new months or past years, update these totals and patterns.
 
 ---
 
-Document version 16 — Last updated December 4, 2026. Paste this document at the top of a new Claude conversation for full trading context.
+Document version 17 — Last updated December 9, 2026. Paste this document at the top of a new Claude conversation for full trading context.
