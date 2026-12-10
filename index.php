@@ -475,7 +475,7 @@
   <div style="background-color: #c00000; color: white; border: 6px solid #ffff00; width: 60%; margin: 10% auto; padding: 30px; text-align: center; font-family: Arial, sans-serif; line-height: 1.2;">
     <div style="font-size: 54px; font-weight: bold; line-height: 1.2; margin: 0 0 20px 0;">ENTRY TOO SHALLOW</div>
     <div id="drop-vs-entry-text" style="font-size: 32px; line-height: 1.3; margin: 0 0 15px 0;"></div>
-    <div style="font-size: 30px; font-weight: bold; line-height: 1.3; margin: 0 0 30px 0;">It can do that again today. Go deeper or leave it alone.</div>
+    <div style="font-size: 30px; font-weight: bold; line-height: 1.3; margin: 0 0 30px 0;">It can do that again today. Check with Jay before going in.</div>
     <button id="drop-vs-entry-ok" type="button" style="font-size: 36px; line-height: 1.2; padding: 10px 60px; cursor: pointer;">OK</button>
   </div>
 
