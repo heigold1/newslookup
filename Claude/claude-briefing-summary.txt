@@ -1,5 +1,5 @@
-# BRENT'S DAY TRADING BRIEFING DOCUMENT v17
-Complete Framework for Claude — Updated December 9, 2026 (replaces v16 of December 4, 2026)
+# BRENT'S DAY TRADING BRIEFING DOCUMENT v18
+Complete Framework for Claude — Updated December 10, 2026 (replaces v17 of December 9, 2026)
 
 ## HOW TO USE THIS DOCUMENT
 
@@ -9,6 +9,20 @@ Labels used below:
 - [JAY] = a rule your coach set. Claude applies these as-is.
 - [BRENT] = a rule or correction you stated.
 - [CLAUDE-SUGGESTED] = Claude's working interpretation, NOT yet confirmed by Jay. Claude states it but says it's unconfirmed. See "Open Questions for Jay" at the end.
+
+---
+
+## WHAT'S NEW IN v18 (Dec 10, 2026)
+
+**[BRENT, CRITICAL] Phase 1 drug trial news gets the 50-55% tier (52.5%), regardless of whether the results are positive or negative.** PRQR (ProQR Therapeutics) case: a webcast/press release presenting POSITIVE full Phase 1 data (favorable safety/PK profile, dose-dependent target engagement, no red flags in the data itself) was initially tiered at 40% (treated as routine miscellaneous news). Brent corrected: Phase 1 drug news is its own tier at 50-55%, independent of result direction, because even good data can trigger a sell-the-news drop. Distinct from the existing "phase unknown defaults to Phase 3 (85%)" rule — this applies when the phase IS known to be Phase 1.
+
+**[BRENT/CLAUDE, CRITICAL — MEI/RCT lessons, Dec 10] When red flags STACK, don't let one minor offsetting positive cap the tier at 52.5%.** MEI (Methode Electronics) Q2 FY2027 earnings had THREE real red flags stacking: an Adjusted EBITDA guidance cut (attributed to inflation), a confirmed terminated supply relationship with a top-five automotive customer, and accelerating cash burn (six-month free cash flow swung from +$6.4M to -$14.1M; six-month operating cash flow from +$17.7M to -$2.5M). The only offset was a flat (not cut) dividend. This was initially capped at 52.5% because of that one offset — but three stacked red flags against one minor positive should NOT be capped there. The 52.5% ceiling is meant for ONE OR TWO red flags against a genuine, meaningful offset. **New rule: 3+ stacked red flags against a weak/minor offset should push to 55-60%+, not stay capped at 52.5%.** The stock went on to trade well below the 50% level Brent entered at, confirming the deeper tier was warranted.
+
+**[BRENT/CLAUDE, CRITICAL] "Insiders had to loan the company money" is its own standalone red flag, independent of how a later debt-to-equity conversion is priced.** RCT (RedCloud Holdings) case: insiders (largest shareholder, Chairman, a board member) converted existing shareholder loans into equity at $3.50/share, a ~112% premium to the prior close. This was initially read as a SAFER-than-usual dilution event (premium pricing, no new cash-raise float hitting the market, shares unregistered/restricted from immediate resale). That reasoning missed the more basic signal: the company needed insider loans to fund operations in the first place, which is a going-concern-adjacent red flag on its own, regardless of how favorably the later conversion is priced. **New rule: treat "insiders had to personally loan the company money" as a standalone orange flag BEFORE evaluating the terms of any later conversion** — a clean-looking conversion mechanism doesn't offset the fact that the loans were needed to begin with.
+
+**[JAY, via Brent — RCT] When a stock falls meaningfully past where the standard offering-discount tier says it should stabilize, with no disclosed reason for the extra drop, don't chase it down with deeper and deeper tiers — leave it alone.** RCT's insider offering was priced at $3.50/share, putting the standard 50%-under-offering entry around $1.75 — but the stock kept falling well past that, down to $1.00 and below, with nothing in the filing explaining the extra drop. Jay's rule: when the market's move blows through the standard discount-tier logic by a wide margin for no disclosed reason, that's a sign something is being priced in that isn't in the filing — stay out rather than guess at progressively deeper tiers chasing it down.
+
+**[OPEN QUESTION FOR JAY — unresolved as of Dec 10] Reconcile "always have orders in advance" with watch-and-confirm entries.** Jay's MEI recap note described watching the stock hit a low, confirming a 5% bounce, then entering 10% under that bounce price — a reactive, watch-and-wait method. This directly conflicts with his standing instruction to always have orders in place in advance to catch fast drops. Brent's own 50% order ($5.08) had already filled by 9:45 AM, before the described bounce — so there was no way to "wait for the bounce" once a static order is already in and filled. Real-time email thread from the day of the trade shows Jay responding "it hit $ a share and recovfered earlier... waiting for 10% p[s]earation" with no actual price given, and later declining to answer Brent's direct follow-up question, instead just pointing to his recap notes. **Treat Jay's after-the-fact recap explanations with some caution when they aren't corroborated by his real-time responses** — this contradiction was emailed to Jay on Dec 10 and has not been answered.
 
 ---
 
@@ -1100,4 +1114,4 @@ When Brent adds new months or past years, update these totals and patterns.
 
 ---
 
-Document version 17 — Last updated December 9, 2026. Paste this document at the top of a new Claude conversation for full trading context.
+Document version 18 — Last updated December 10, 2026. Paste this document at the top of a new Claude conversation for full trading context.
