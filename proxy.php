@@ -463,6 +463,7 @@ function cleanNewsItem($source, $title, $link, $pubDate)
 // IB counts volume in lots of 100 shares, so 200 = 20,000 shares/day. E*TRADE's averageVolume is in plain shares.
 const HALT_MIN_AVG_VOLUME = 20000;   // halted stocks averaging this many shares/day or fewer are dropped (AGXI, Dec 2026)
 const HALT_MIN_PRICE      = 0.10;    // ...and so are ones trading at or below this price
+const HALT_MIN_DROP_PCT   = 10;      // halted stocks must be at least this % below yesterday's close to be shown
 
 // Asks E*TRADE for the current price, previous close and average volume of a list of symbols (25 per call).
 // Returns array('SYM' => array('current' => 1.23, 'prev_close' => 1.50, 'avg_volume' => 250000)).
@@ -654,8 +655,12 @@ function getTradeHalts()
       }
     }
 
-    // ---- only keep halted stocks that are DROPPING: ignore any whose current price is above yesterday's close ----
+    // ---- only keep halted stocks that are down at least HALT_MIN_DROP_PCT% from yesterday's close ----
     $haltQuotes = getHaltQuotes(array_merge(array_keys($currentlyHalted), array_keys($resumingToday)));
+    $haltNotDownEnough = function ($s) use ($haltQuotes) {
+        return isset($haltQuotes[$s])
+            && $haltQuotes[$s]['current'] > $haltQuotes[$s]['prev_close'] * (1 - HALT_MIN_DROP_PCT / 100);
+    };
 
     // ---- and drop super-thin / sub-dime stocks, same as the IB screener (5+ letter symbols skip this, like the screener) ----
     $haltTooThin = function ($s) use ($haltQuotes) {
@@ -665,14 +670,12 @@ function getTradeHalts()
     };
 
     foreach (array_keys($currentlyHalted) as $s) {
-        if ($haltTooThin($s) ||
-            (isset($haltQuotes[$s]) && $haltQuotes[$s]['current'] >= $haltQuotes[$s]['prev_close'])) {
+        if ($haltTooThin($s) || $haltNotDownEnough($s)) {
             unset($currentlyHalted[$s]);
         }
     }
     foreach (array_keys($resumingToday) as $s) {
-        if ($haltTooThin($s) ||
-            (isset($haltQuotes[$s]) && $haltQuotes[$s]['current'] >= $haltQuotes[$s]['prev_close'])) {
+        if ($haltTooThin($s) || $haltNotDownEnough($s)) {
             unset($resumingToday[$s]);
         }
     }
