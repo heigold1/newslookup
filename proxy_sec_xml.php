@@ -632,16 +632,19 @@ function streetInsiderNewsStatus($symbol, $yesterdayDays)
     }
 
     $recentDates = array(get_yahoo_todays_trade_date());
-    for ($i = 1; $i <= $yesterdayDays; $i++) {
+    for ($i = 1; $i < $yesterdayDays; $i++) {                  // days in between (weekend / holiday) - any time counts
         $recentDates[] = get_yahoo_trade_date($i);
     }
+    $lastTradeDate = get_yahoo_trade_date($yesterdayDays);     // the last trading day counts only in the PM - same rule as Yahoo and Seeking Alpha
 
     $recent = array();
     $newest = null;                                                       // newest headline of any day, for the hover text
     foreach ($items as $it) {
         if (preg_match('/^form\s*(144|s-8)\b/i', $it['title'])) continue;   // routine filings aren't news
         if (!empty($it['epoch']) && ($newest === null || $it['epoch'] > $newest['epoch'])) $newest = $it;
-        if (!in_array($it['date_et'], $recentDates, true)) continue;          // older than the last trading day
+        $isRecent = in_array($it['date_et'], $recentDates, true)                                   // today, or a day in between
+                 || ($it['date_et'] === $lastTradeDate && strpos($it['time_et'], 'PM') !== false); // last trading day: PM only
+        if (!$isRecent) continue;
         $recent[] = $it;
     }
     if (count($recent)) {
