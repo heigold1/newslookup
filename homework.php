@@ -15,11 +15,20 @@ define('NEWS_FUNCTIONS_ONLY', true);             // proxy_sec_xml.php: load the 
 ob_start();                                      // the news code can print warnings - keep them out of the answer
 require_once(__DIR__ . '/proxy_sec_xml.php');    // also sets $yesterdayDays
 require_once(__DIR__ . '/sec-cik.php');          // getCikFromSec() - same CIK lookup as newslookup
+require_once(__DIR__ . '/yahoo-news.php');       // yahooNewsStatus()
+require_once(__DIR__ . '/seeking-alpha-news.php');   // seekingAlphaNewsStatus()
 
 $sources = array();
-$sources['streetinsider'] = streetInsiderNewsStatus($symbol, $yesterdayDays);
-if ($sources['streetinsider']['status'] !== 'news') {          // early stop: StreetInsider already found news
-    $sources['sec'] = secNewsStatus($symbol, $yesterdayDays);
+// sources in order - stop at the first one that has news (early stop)
+$checks = array(
+    'streetinsider' => 'streetInsiderNewsStatus',
+    'sec'           => 'secNewsStatus',
+    'yahoo'         => 'yahooNewsStatus',
+    'seekingalpha'  => 'seekingAlphaNewsStatus',
+);
+foreach ($checks as $name => $check) {
+    $sources[$name] = $check($symbol, $yesterdayDays);
+    if ($sources[$name]['status'] === 'news') break;
 }
 
 $noise = trim(ob_get_clean());
@@ -32,7 +41,7 @@ foreach ($sources as $s) {
 }
 
 // sources not built yet - until every source is in, never answer no_news (the screener would show a green you can't trust)
-$notCheckedYet = array('yahoo', 'seekingalpha');
+$notCheckedYet = array();                        // every news source is in - no_news is allowed now
 if ($overall === 'no_news' && count($notCheckedYet)) $overall = 'unknown';
 
 echo json_encode(array(

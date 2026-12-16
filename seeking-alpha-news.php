@@ -113,3 +113,27 @@ function getSeekingAlphaNews($symbol, $originalSymbol, $yesterdayDays)
 
       return array('html' => $seekingAlphaNews, 'clean' => ($rssSeekingAlpha === false) ? null : $saCleanNews);
 }
+
+
+
+// Seeking Alpha's answer for the screener homework: 'news', 'no_news' or 'unknown' (check by hand).
+// Recent = the rule above (the same one as the colors): today, any day in between,
+// or the last trading day only if it came out in the PM. No headlines at all = check by hand.
+function seekingAlphaNewsStatus($symbol, $yesterdayDays)
+{
+    $news = getSeekingAlphaNews($symbol, $symbol, $yesterdayDays);
+    if ($news['clean'] === null) {
+        return array('status' => 'unknown', 'items' => array(), 'why' => 'Seeking Alpha feed failed');
+    }
+    if (!count($news['clean'])) {
+        return array('status' => 'unknown', 'items' => array(), 'why' => 'no headlines at all - new listing / SPAC merger?');
+    }
+
+    $recent = array();
+    foreach ($news['clean'] as $n) {
+        if (empty($n['recent'])) continue;
+        if (preg_match('/\bform\s*(4|144|s-8)\b/i', $n['title'])) continue;     // routine filings aren't news
+        $recent[] = array('date_et' => $n['date_et'], 'time_et' => $n['time_et'], 'title' => $n['title'], 'link' => $n['link']);
+    }
+    return array('status' => count($recent) ? 'news' : 'no_news', 'items' => $recent);
+}
