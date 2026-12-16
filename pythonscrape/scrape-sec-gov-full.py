@@ -209,11 +209,12 @@ def find_cik_via_full_text_search(query):
     return ciks[0]
 
 
-def clean_filing(form, form_name, items, accepted, href):
+def clean_filing(form, form_name, items, accepted, href, recent=False):
     # untouched copy of one filing for the Claude dump. acceptanceDateTime is UTC - converted to New York time here.
     item = {"form": form, "form_name": form_name, "items": items,
             "accepted_raw": accepted, "link": href,
-            "date_et": "", "time_et": "", "epoch": None}
+            "date_et": "", "time_et": "", "epoch": None,
+            "recent": recent}     # True = counts as news by the date rule in build_filings_table (for the screener homework)
     try:
         dt = to_ny(accepted)
         item["date_et"] = dt.strftime("%a, %d %b %Y")
@@ -254,6 +255,7 @@ def build_filings_table(data, yesterday_days, symbol, cik_number):
     for i in range(0, min(9, num_entries)):
 
         updated = acceptance_datetimes[i]
+        filing_recent = False   # this filing's own recent-news answer (same rule as recent_news below)
         datestamp = get_date_from_utc(updated)
 
         filing_type = forms[i]
@@ -270,21 +272,21 @@ def build_filings_table(data, yesterday_days, symbol, cik_number):
             if re.search(f'({trade_date})', datestamp):
                 if j == yesterday_days:
                     if not timestamp_is_safe(updated):
-                        recent_news = True
+                        recent_news = filing_recent = True
                     time = re.sub('AM', '<span style="background-color: lightgreen">AM</span>', time)
                 else:
-                    recent_news = True
+                    recent_news = filing_recent = True
                     time = re.sub('AM', '<span style="background-color: red">AM</span>', time)
                 time = re.sub('PM', '<table><tr><td><span style="background-color: red; font-size: 25px;">PM CHECK</span></td></tr></table>', time)
 
         if re.search(f'({get_today_trade_date()})', datestamp):
-            recent_news = True
+            recent_news = filing_recent = True
 
         if re.search('beneficial ownership', title, re.IGNORECASE):
             continue
 
         # untouched copy for the Claude dump - saved BEFORE the highlight rules below
-        clean_filings.append(clean_filing(filing_type, title, item_description, updated, href))
+        clean_filings.append(clean_filing(filing_type, title, item_description, updated, href, filing_recent))
 
         datestamp = re.sub(f'({get_today_trade_date()})', r'<span style="font-size: 16px; background-color:black;  border: 1px solid red; color:white">\1</span>', datestamp)
 
