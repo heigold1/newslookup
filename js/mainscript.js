@@ -2775,6 +2775,25 @@ $(function() {
                      claudeDump.bigcharts.error = data;                           
                  }                                                                
 
+                 // ---------- Y. CLOSE BACKUP #2: YAHOO ----------
+                 // E*TRADE failed and Marketstack couldn't fill it either (Marketstack never has today's bar, so after 1 PM
+                 // it can't help on a weekday). Same 1 PM switch as the E*TRADE code: in the morning, the close before
+                 // today's session; after 1 PM, on weekends and before the first pre-market trade, the last session's close.
+                 if (!(parseFloat($("#yestCloseText").val()) > 0) && !claudeDump.bigcharts.error) {
+                     var ycSession  = $.trim(textArray[5] || "");
+                     var ycClose    = parseFloat(textArray[6]), ycPrev = parseFloat(textArray[7]);
+                     var ycNow      = new Date();
+                     var ycAfterOne = ycNow.getHours() > 13 || (ycNow.getHours() === 13 && ycNow.getMinutes() > 0);
+                     var ycMorning  = (ycSession === cdNyParts(Date.now() / 1000).ymd && !ycAfterOne);
+                     var ycUse      = ycMorning ? ycPrev : ycClose;
+                     if (ycUse > 0) {
+                         $("#yestCloseText").val(ycUse < 1 ? ycUse.toFixed(4) : ycUse.toFixed(2))
+                             .css("background-color", "orange")
+                             .attr("title", "From Yahoo (" + (ycMorning ? "close before " + ycSession : ycSession + " close") + ") - E*TRADE quote not available");
+                         claudeDump.etrade.yest_close_fallback = {source: "yahoo", day: ycSession, close: ycUse, which: ycMorning ? "prev_close" : "session_close"};
+                     }
+                 }
+
                  yesterdaysClose = parseFloat($('#yestCloseText').val()); 
                  
                  var lastPercentage = textArray[0]; 

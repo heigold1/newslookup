@@ -10,6 +10,8 @@
 #   3 day_low        - lowest price of the day up to 15 min ago (pre-market included)
 #   4 day_low_time   - when that low happened (New York)
 #   5 session_date   - the trading day these candles belong to
+#   6 session_close  - that day's regular close (the latest regular price while the market is open)
+#   7 prev_close     - the regular close before that day
 # Fields 0-2 are the same as before, so the screen keeps working.
 
 import sys
@@ -46,6 +48,17 @@ def get_delayed_quote(symbol):
             return "NF|0.00|00:00:00"
         prev_close = prev_closes[-1]
 
+        # Regular-session close of this trading day (the latest regular price while the market is open) -
+        # with prev_close, the Y. Close box's backup when E*TRADE and Marketstack can't fill it
+        session_closes = [close for ts, close in zip(daily.index, daily["Close"])
+                          if ts.tz_convert(NY).date() == session_date and close == close]
+        session_close = fmt_price(session_closes[-1]) if session_closes else ""
+        if not session_close:          # Yahoo's daily bar for this day isn't there yet - use the last regular-hours 1-minute candle
+            regular = [row["Close"] for ts, row in data.iterrows()
+                       if ts.date() == session_date and (9, 30) <= (ts.hour, ts.minute) < (16, 0) and row["Close"] == row["Close"]]
+            if regular:
+                session_close = fmt_price(regular[-1])
+
         # Candles from this trading day that are at least 15 minutes old.
         # Picked by TIME, not by counting candles - pre-market minutes with no trades have no candle.
         cutoff = datetime.now(NY) - timedelta(minutes=DELAY_MINUTES)
@@ -64,7 +77,8 @@ def get_delayed_quote(symbol):
         day_low = day_low_row["Low"]
 
         return (f"{pct_down:.2f}|{fmt_price(low_price)}|{candle_time.strftime('%H:%M:%S')}"
-                f"|{fmt_price(day_low)}|{day_low_time.strftime('%H:%M:%S')}|{session_date}")
+                f"|{fmt_price(day_low)}|{day_low_time.strftime('%H:%M:%S')}|{session_date}"
+                f"|{session_close}|{fmt_price(prev_close)}")
 
     except Exception as e:
         return f"ERR|ERR|ERR - {e}"

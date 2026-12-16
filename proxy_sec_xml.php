@@ -637,12 +637,22 @@ function streetInsiderNewsStatus($symbol, $yesterdayDays)
     }
 
     $recent = array();
+    $newest = null;                                                       // newest headline of any day, for the hover text
     foreach ($items as $it) {
-        if (!in_array($it['date_et'], $recentDates, true)) continue;          // older than the last trading day
         if (preg_match('/^form\s*(144|s-8)\b/i', $it['title'])) continue;   // routine filings aren't news
+        if (!empty($it['epoch']) && ($newest === null || $it['epoch'] > $newest['epoch'])) $newest = $it;
+        if (!in_array($it['date_et'], $recentDates, true)) continue;          // older than the last trading day
         $recent[] = $it;
     }
-    return array('status' => count($recent) ? 'news' : 'no_news', 'items' => $recent);
+    if (count($recent)) {
+        return array('status' => 'news', 'items' => $recent);
+    }
+    $out = array('status' => 'no_news', 'items' => array());
+    if ($newest !== null) {                                               // e.g. "Fri Dec 11 6:38 PM" - how close a call the "no news" was
+        $out['newest'] = array('when'  => (new DateTime('@' . $newest['epoch']))->setTimezone(new DateTimeZone('America/New_York'))->format('D M j g:i A'),
+                               'title' => trim((string) $newest['title']));
+    }
+    return $out;
 }
 
 
@@ -756,7 +766,16 @@ function secNewsStatus($symbol, $yesterdayDays)
     if (!empty($oldest['recent'])) {
         return array('status' => 'unknown', 'items' => array(), 'why' => 'more recent filings than the scraper reads');
     }
-    return array('status' => 'no_news', 'items' => array());
+    $out = array('status' => 'no_news', 'items' => array());
+    foreach ($filings as $f) {                                  // newest filing that isn't routine, for the hover text
+        if (preg_match('/^(3|4|5|144|S-8)(\/A| POS)?$/i', trim($f['form']))) continue;
+        if (empty($f['epoch'])) continue;
+        $items = trim((string) $f['items']);
+        $out['newest'] = array('when'  => (new DateTime('@' . $f['epoch']))->setTimezone(new DateTimeZone('America/New_York'))->format('D M j g:i A'),
+                               'title' => trim($f['form'] . ' ' . $f['form_name'] . ($items !== '' ? ' (items ' . $items . ')' : '')));
+        break;                                                  // the scraper lists them newest first
+    }
+    return $out;
 }
 
     if (!defined('NEWS_FUNCTIONS_ONLY')) {          // the page itself - skipped when homework.php includes this file

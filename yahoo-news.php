@@ -53,5 +53,20 @@ function yahooNewsStatus($symbol, $yesterdayDays)
         }
         $recent[] = array('date_et' => $dateEt, 'time_et' => $timeEt, 'title' => $title, 'link' => (string) $n['link']);
     }
-    return array('status' => count($recent) ? 'news' : 'no_news', 'items' => $recent);
+    if (count($recent)) {
+        return array('status' => 'news', 'items' => $recent);
+    }
+    $out = array('status' => 'no_news', 'items' => array());
+    $newestT = 0;                                               // newest headline of any day, for the hover text
+    foreach ($news['clean'] as $n) {
+        $title = trim((string) $n['title']);
+        if (preg_match('/\bform\s*(4|144|s-8)\b/i', $title)) continue;     // routine filings aren't news
+        $t = strtotime((string) $n['pub_date']);
+        if ($t && $t > $newestT) {
+            $newestT = $t;
+            $out['newest'] = array('when'  => (new DateTime('@' . $t))->setTimezone(new DateTimeZone('America/New_York'))->format('D M j g:i A'),
+                                   'title' => $title);
+        }
+    }
+    return $out;
 }
