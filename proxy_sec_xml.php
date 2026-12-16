@@ -1,5 +1,6 @@
 <?php 
 
+date_default_timezone_set('America/New_York');     // the server runs on UTC - "today" / "yesterday" must be New York's
 require_once("simple_html_dom.php"); 
 require_once("regex-street-insider.php"); 
 
@@ -409,7 +410,7 @@ function getStreetInsider($symbol, $yesterdayDays)
 
     } 
 
-    $SQL = "SELECT symbol, htmltext, lastUpdated FROM streetinsider WHERE symbol = '" . $symbol . "'"; 
+    $SQL = "SELECT symbol, htmltext, lastUpdated, TIMESTAMPDIFF(SECOND, lastUpdated, NOW()) AS ageSeconds FROM streetinsider WHERE symbol = '" . $symbol . "'"; 
     try 
     {
         $link->set_charset("utf8");
@@ -425,8 +426,6 @@ function getStreetInsider($symbol, $yesterdayDays)
     } 
 
     $rowCount = mysqli_num_rows($query); 
-    $currentTimeInt = strtotime('- 8 hours'); 
-    $currentTime = date('Y-m-d H:i:s', $currentTimeInt); 
 
     // If it's been over 25 minutes since we last scraped, or we haven't scraped it yet (i.e. no rows in the database) 
     // then we re-scrape (i.e. $reScrape = true) 
@@ -434,9 +433,7 @@ function getStreetInsider($symbol, $yesterdayDays)
     {
         while ($myRow = mysqli_fetch_assoc($query))
         {
-            $lastUpdatedInt = strtotime($myRow['lastUpdated'] . "- 8 hours");
-            $lastUpdated = date('Y-m-d H:i:s', $lastUpdatedInt); 
-            $timeDiff = ($currentTimeInt - $lastUpdatedInt)/60; 
+            $timeDiff = $myRow['ageSeconds'] / 60;     // minutes since the last scrape - MySQL works it out on its own clock
             // If it's newer than 10 minutes then just use what's stored in the database, because
             // the StreetInsider bot hasn't expired. 
             if ($timeDiff < 15.00)

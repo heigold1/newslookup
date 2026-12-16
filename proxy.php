@@ -1,5 +1,7 @@
 <?php 
 
+date_default_timezone_set('America/New_York');     // the server runs on UTC - "today" / "yesterday" must be New York's
+
 include './Samples/config.php';
 require_once './Common/Common.php';               // E*TRADE SDK - for the halt price check in getTradeHalts()
 require_once './OAuth/etOAuth.class.php';
@@ -414,12 +416,10 @@ function getTradeHalts()
     $haltSymbolList = array(); 
     $currentlyHalted = array(); 
     $resumingToday   = array();   // <-- NEW: red-row deep-halt resumption candidates
-    $dateTime = new DateTime(); 
-    $dateTime->modify('-8 hours'); 
+    $dateTime = new DateTime();   // New York time (set at the top of this file)
     $currentDate = $dateTime->format("m/d/Y"); 
 
-    $now = new DateTime();        // <-- NEW: for future-time comparison
-    $now->modify('-8 hours');     // keep it on the same clock basis as $currentDate
+    $now = new DateTime();        // for future-time comparison - New York time, same as the halt feed's times
 
     $servername = "localhost";
     $username = "superuser";
