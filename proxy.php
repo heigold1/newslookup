@@ -1018,95 +1018,19 @@ else if ($which_website == "yahoo")
                   $cik = "NOT_FOUND";
               }
           }
-          $ceo = $yahooFinanceObject[0]['ceo']; 
-          $ceoRaw = $yahooFinanceObject[0]['ceo']; 
-          $otherExecutives = $yahooFinanceObject[0]['otherExecutives'];       
-
-          // ---- MERGE Yahoo officers + SEC insider filings (feeds the Asian surname check) ----
-          // Yahoo covers foreign issuers (exempt from SEC Form 3/4); SEC adds directors & 10% owners Yahoo misses.
-          $officersSource = 'yahoo';
-          if (!is_array($otherExecutives)) {
-              $otherExecutives = array();
-          }
-          if (!empty($cik) && $cik !== 'NOT_FOUND') {
-              $secInsiders = getSecInsiders($cik);
-
-              // same person in either order: "Mr. Gerald T. Proehl" == "Proehl Gerald T"
-              // same person despite order, spacing or degrees: "KangJyh Lee Ph.D." == "Lee Kang Jyh"
-              // same person with a short first name: "Douglas W. Samuelson" == "Samuelson Doug"
-              $nameTokens = function ($n) {
-                  $t = preg_split('/[^a-z]+/', strtolower($n), -1, PREG_SPLIT_NO_EMPTY);
-                  return array_values(array_filter($t, function ($w) {
-                      return strlen($w) > 1 && !in_array($w, array('mr', 'mrs', 'ms', 'dr', 'prof', 'jr', 'sr', 'ii', 'iii', 'iv',
-                                                                    'phd', 'ph', 'md', 'jd', 'cpa', 'cfa', 'mba', 'esq'));
-                  }));
-              };
-              $letterKey = function ($t) {
-                  $letters = str_split(implode('', $t));
-                  sort($letters);
-                  return implode('', $letters);
-              };
-              $sameName = function ($a, $b) use ($letterKey) {          // $a, $b = token arrays from $nameTokens
-                  if ($letterKey($a) === $letterKey($b)) return true;
-                  foreach ($a as $i => $x) {
-                      foreach ($b as $j => $y) {
-                          if ($x !== $y || strlen($x) < 3) continue;    // a shared surname...
-                          foreach ($a as $i2 => $x2) {
-                              foreach ($b as $j2 => $y2) {
-                                  if ($i2 === $i || $j2 === $j) continue;
-                                  $short = (strlen($x2) <= strlen($y2)) ? $x2 : $y2;
-                                  $long  = ($short === $x2) ? $y2 : $x2;
-                                  if (strlen($short) >= 3 && strpos($long, $short) === 0) return true;   // ...plus Doug/Douglas
-                              }
-                          }
-                      }
-                  }
-                  return false;
-              };
-              $seen = array();                                          // token arrays of everyone already listed
-              foreach ($otherExecutives as $exec) {
-                  if (!empty($exec['name'])) {
-                      $seen[] = $nameTokens($exec['name']);
-                  }
-              }
-
-              $secAdded = 0;
-              foreach ($secInsiders as $ins) {
-                  // CEO: Yahoo first (nicer name order), SEC only if Yahoo had none
-                  if (empty($ceoRaw) && preg_match('/\b(CEO|chief executive)/i', $ins['role'])) {
-                      $ceoRaw = $ins['name'];
-                      $ceo    = $ins['name'];
-                  }
-                  $t = $nameTokens($ins['name']);
-                  if (!$t) continue;
-                  $dup = false;
-                  foreach ($seen as $s) { if ($sameName($t, $s)) { $dup = true; break; } }
-                  if ($dup) continue;                                   // already on Yahoo's list
-                  $seen[] = $t;
-                  $otherExecutives[] = array('title' => $ins['role'], 'name' => $ins['name']);
-                  $secAdded++;
-              }
-
-              if ($secAdded > 0) {
-                  $officersSource = (count($otherExecutives) > $secAdded) ? 'yahoo+sec' : 'sec';
-              }
-          }
+          // ---- Asian-stock check - the rule lives in asian-check.php (shared with the screener homework) ----
+          // it also merges Yahoo's officers with SEC insiders and fills in the CEO from the SEC if Yahoo had none
+          $ac = asianStockCheck($yahooFinanceObject[0], $cik);
+          $ceo               = $ac['ceo'];
+          $ceoRaw            = $ac['ceo_raw'];
+          $otherExecutives   = $ac['executives'];
+          $allNames          = $ac['all_names'];
+          $asianMatchedNames = $ac['matched_names'];
+          $chineseSurnames   = $ac['surnames'];
+          $chineseCityArray  = $ac['country_pattern'];
+          $asianCheck        = $ac['check'];
           $description = $yahooFinanceObject[0]['description']; 
           $descriptionRegex = $description;
-          $chineseCityArray = "/\b(china|japan|singapore|taiwan|malaysia|korea|hong kong)\b/i"; 
-
-          $allNames = [];
-          if (!empty($ceoRaw)) {
-            $allNames[] = removeHonorifics($ceoRaw, $honorifics);
-          }
-
-          foreach ($otherExecutives as $exec) {
-            if (!empty($exec['name'])) {
-            $allNames[] = removeHonorifics($exec['name'], $honorifics);
-            }   
-          }
-
-          $concatenatedNames = implode(' ', $allNames);
 
           preg_match_all($chineseCityArray, $descriptionRegex, $matches);
 
@@ -1119,35 +1043,7 @@ else if ($which_website == "yahoo")
           $descriptionRegex = preg_replace($chineseCityArray, '<br><br><span style="display: inline-block; font-size: 45px; font-weight: bold; line-height: 1.1; background-color: red; color: black; padding: 2px 14px; margin: 4px 0; border-radius: 12px;">$1</span> $1', $descriptionRegex);
           $descriptionRegex .= '<button onclick="prepareChineseJay(\'' . $symbol . '\',\''. addslashes($ceo). '\',\'' . addslashes($description) . '\')">Prepare Chinese Question</button>';   
 
-
-          $chineseSurnames = ["Li", "Wang", "Zhang", "Liu", "Chen", "Yang", "Huang", "Zhao", "Wu", "Zhou", "Xu", "Sun", "Ma", "Hu", "Gao", "Lin", "He", "Guo", "Luo", "Deng", "Long", "Kwan", "Yau", "Ho", "Tsu", "Qian", "Jie", "Tuo", "Ze", "Dongye", "Dao", "Du", "Zhi", "Xu", "Di", "Bo", "Du", "Duan", "Gao", "Cai", "Xiyong", "Hou", "Xiao", "Sui", "Ming", "Mei", "Phua", "Wing", "Fung", "Siu", "Lu", "Pun", "Ping", "Xiaoyan", "Mi", "Jin", "Chow", "Ching", "Chang", "Chan", "Kim", "Ly", "Zhai", "Yin", "Yan", "You", "Jiulong", "Yu", "Ngan", "Cheng", "Wong", "Hang", "Song", "Jinghua", "Xykis", "Zhaoying", "Lim", "Woon", "Ngee", "Tan", "Wook", "Suk", "Lee", "Kau", "Hwang", "Kan", "Teh", "Lau", "Tak", "Kee", "Chooi", "Phing", "Wai", "Jang", "Chai", "Zhamu", "Fang", "Teo", "Cheong", "Jia", "Jin", "Yee", "Won", "Hiew", "Gan", "Yong", "Sheng", "Tan", "Chuang", "Tang", "Gu", "Shao-Lee", "Chiao-Chieh", "Yinying", "Feng", "Ouyang", "Qi", "Zhu", "Shi", "Jiang", "Wei", "Tian", "Dong", "Liang", "Xie", "Cao", "Zeng", "Peng", "Shen", "Yuan", "Qin", "Xue", "Tao", "Ren", "Kong", "Mao", "Hao", "Leung", "Tsang", "Yip", "Kwok", "Cheung", "Ng", "Lam", "Chu", "Tse", "Fong", "Kwong", "Nguyen", "Tran", "Pham", "Liao", "Park", "Choi", "Kang", "Yoon", "Cho", "Shin", "Kwon", "Hsu", "Bae", "Tsai", "Hsieh", "Hsiao", "Chiu", "Kuo", "Lai", "Chou","Han", "Oh", "Seo", "Jung", "Ji"];
-
-          $surnamePattern = "/\b(" . implode("|", $chineseSurnames) . ")\b/i";
-
-          $ceoHasChineseSurname = preg_match($surnamePattern, $concatenatedNames);
-          $descriptionContainsAsianCountry = preg_match($chineseCityArray, $description);
-
-          // ---- Asian-stock check as DATA for the Claude dump ----
-          $asianMatchedNames = array();
-          foreach (array_unique($allNames) as $oneName) {
-              if (preg_match($surnamePattern, $oneName)) {
-                  $asianMatchedNames[] = $oneName;
-              }
-          }
-          $asianCheck = array(
-              'country'               => trim($country . ' (' . $city . ')'),
-              'country_is_asian'      => (bool) preg_match($chineseCityArray, $country . ' ' . $city),
-              'description_countries' => array_values(array_unique(array_map('strtolower', $matches[0]))),
-              'executives_checked'    => count(array_unique($allNames)),
-              'executives_matched'    => $asianMatchedNames,  // surname match only - can include Western names like "Lee" or "Kim"
-              'officers_source'       => $officersSource,     // 'yahoo', 'sec' or 'yahoo+sec'
-              'executives_list'       => array_values(array_map(function ($e) {   // every officer/director checked, with title
-                  return trim(($e['name'] ?? '') . (!empty($e['title']) ? ' (' . $e['title'] . ')' : ''));
-              }, $otherExecutives))
-          );
-
-          if ($ceoHasChineseSurname || $descriptionContainsAsianCountry || $asianCheck['country_is_asian']) {
-            $asianCheck['ceo_box_red'] = true;              // tells the page to add an Asian red flag too
+          if (!empty($asianCheck['ceo_box_red'])) {
 
             if ($ceoRaw == null) {
                     $ceo = '<br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
