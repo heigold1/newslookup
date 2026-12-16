@@ -202,3 +202,35 @@ function asianStockCheck($profile, $cik)
         'country_pattern' => $chineseCityArray,
     );
 }
+
+
+
+// The Asian check's answer for the screener homework: 'red' (with 'label' and 'why'), 'ok', or 'unknown' (check by hand).
+// Same Yahoo company profile and CIK lookup as newslookup's CEO box, then the same rule (asianStockCheck above).
+function asianHomeworkStatus($symbol)
+{
+    $venv_python = '/var/www/html/newslookup/venv/bin/python3';
+    $profileJson = shell_exec(escapeshellcmd($venv_python . ' ./pythonscrape/yahoo-finance-company-profile.py ' . $symbol));
+    $profile = json_decode((string) $profileJson, true);
+    if (empty($profile[0]) || !is_array($profile[0])) {
+        return array('status' => 'unknown', 'why' => 'Yahoo company profile failed');
+    }
+    $profile = $profile[0];
+
+    $cik = !empty($profile['cik']) ? $profile['cik'] : getCikFromSec($symbol);      // same order as newslookup: Yahoo's CIK, then SEC's list
+    if (empty($cik)) $cik = 'NOT_FOUND';
+
+    $ac = asianStockCheck($profile, $cik);
+    $c = $ac['check'];
+    if (!empty($c['ceo_box_red'])) {
+        $why = array();
+        if ($c['country_is_asian'])             $why[] = 'country: ' . $c['country'];
+        if (count($c['description_countries'])) $why[] = 'description mentions: ' . implode(', ', $c['description_countries']);
+        if (count($c['executives_matched']))    $why[] = 'surnames: ' . implode(', ', $c['executives_matched']);
+        return array('status' => 'red', 'label' => 'ASIAN', 'why' => implode(' | ', $why));
+    }
+    if (!$c['executives_checked']) {                            // no CEO or officers to check - newslookup shows "CEO - NULL - CHECK E*TRADE"
+        return array('status' => 'unknown', 'why' => 'no officers/directors found to check');
+    }
+    return array('status' => 'ok', 'why' => $c['executives_checked'] . ' officers/directors checked, ' . $c['country']);
+}
