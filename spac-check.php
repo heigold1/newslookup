@@ -152,3 +152,31 @@ function spacCheck($symbol)
 if (!defined('SPAC_FUNCTIONS_ONLY')) {          // the page itself - skipped when homework.php loads this file for spacCheck()
     echo json_encode(spacCheck($_GET['symbol'] ?? ''));
 }
+
+
+
+// The SPAC check's answer for the screener homework: 'red' (with 'label' and 'why'), 'ok', or 'unknown' (check by hand).
+// Same rule as newslookup's pink SPAC box: red unless the SPAC merger is dated more than SPAC_HOMEWORK_DAYS ago
+// (so a SPAC shell - units ticker or industry code 6770 - is always red).
+const SPAC_HOMEWORK_DAYS = 365;
+
+function spacHomeworkStatus($symbol)
+{
+    $s = spacCheck($symbol);
+    if (!$s['ok']) {
+        return array('status' => 'unknown', 'why' => 'SPAC check failed: ' . $s['error']);
+    }
+    if (!$s['is_spac']) {
+        return array('status' => 'ok', 'why' => 'not a SPAC' . ($s['error'] ? ' (' . $s['error'] . ')' : ''));
+    }
+    if ($s['days_ago'] !== null && $s['days_ago'] > SPAC_HOMEWORK_DAYS) {
+        return array('status' => 'ok', 'why' => 'merged out of a SPAC ' . $s['days_ago'] . ' days ago - over ' . SPAC_HOMEWORK_DAYS . ', not counted');
+    }
+
+    $why = array();
+    if ($s['former_name'])  $why[] = 'formerly "' . $s['former_name'] . '"' . ($s['renamed'] ? ' (renamed ' . $s['renamed'] . ', ' . $s['days_ago'] . ' days ago)' : '');
+    if ($s['unit_tickers']) $why[] = 'SPAC units ' . implode(', ', $s['unit_tickers']);
+    if (in_array('industry code 6770 Blank Checks', $s['signals'])) $why[] = 'still a blank-check shell (SEC code 6770)';
+    if ($s['warrants'])     $why[] = 'warrants ' . implode(', ', $s['warrants']);
+    return array('status' => 'red', 'label' => 'SPAC', 'why' => implode(' | ', $why));
+}

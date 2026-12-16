@@ -251,8 +251,11 @@ def build_filings_table(data, yesterday_days, symbol, cik_number):
     clean_filings = []      # untouched filings for the Claude dump (before any highlighting rules)
     sec_table_row_count = 0
     recent_news = False
+    insider_skipped = 0     # Form 3/4/5 filings skipped (not news)
 
-    for i in range(0, min(9, num_entries)):
+    for i in range(0, num_entries):
+        if sec_table_row_count >= 9:      # 9 real filings shown - Form 3/4/5 (skipped below) no longer use up the 9 slots
+            break
 
         updated = acceptance_datetimes[i]
         filing_recent = False   # this filing's own recent-news answer (same rule as recent_news below)
@@ -283,6 +286,7 @@ def build_filings_table(data, yesterday_days, symbol, cik_number):
             recent_news = filing_recent = True
 
         if re.search('beneficial ownership', title, re.IGNORECASE):
+            insider_skipped += 1
             continue
 
         # untouched copy for the Claude dump - saved BEFORE the highlight rules below
@@ -356,6 +360,10 @@ def build_filings_table(data, yesterday_days, symbol, cik_number):
     sec_message = f" rowcount is {sec_table_row_count} "
     if sec_table_row_count == 0:
         sec_message = f"<a target='_blank' href='https://seekingalpha.com/symbol/{symbol}/sec-filings?filter=all'><span style='font-size: 50px; background-color: red'> - SEC ROWCOUNT IS 0 - CHECK STREET INSIDER</span></a>"
+        if insider_skipped > 0:     # nothing but insider paperwork on file - say so instead of just "0"
+            sec_message = f"<a target='_blank' href='https://seekingalpha.com/symbol/{symbol}/sec-filings?filter=all'><span style='font-size: 30px; background-color: orange'> - ONLY INSIDER FORMS 3/4/5 ON FILE ({insider_skipped}) - NO COMPANY FILINGS - CHECK STREET INSIDER</span></a>"
+
+
 
     return_sec_html += f"<tr><td>Type</td><td>Title{sec_message}</td><td>Date</td><td>Time</td></tr>"
     return_sec_html += "".join(sec_table_rows)
