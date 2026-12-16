@@ -8,6 +8,7 @@ require_once("simple_html_dom.php");
 require_once("country-codes.php");
 require_once('red-flag-check.php');
 require_once('regex-street-insider.php');          // for tidyRedLabels() - rounded news labels
+require_once('sec-cik.php');                       // getCikFromSec() - shared with homework.php
 
 libxml_use_internal_errors(true);
 
@@ -334,48 +335,6 @@ function addYahooSectorIndustry($symbol, $sector, $industry, $country, $companyN
     $mysqli->query("REPLACE INTO sector (symbol, sector, industry, country, date) VALUES ('" . $symbol . "', '" . $sector . "', '" . $industry . "', '" . $country . "','" . $date . "')");
 
 }
-
-function getCikFromSec($symbol) {
-    $cacheFile = '/var/www/html/newslookup/cache/company_tickers.json';
-    $cacheMaxAge = 86400;
-    $data = null;
-
-    // Use the cache only if it exists and is fresh
-    if (file_exists($cacheFile) && (time() - filemtime($cacheFile)) <= $cacheMaxAge) {
-        $data = json_decode(file_get_contents($cacheFile), true);
-    }
-
-    // No usable cache -> fetch fresh from SEC
-    if (empty($data)) {
-        $ch = curl_init('https://www.sec.gov/files/company_tickers.json');
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, ['User-Agent: Brent Heigold brent@heigoldinvestments.com']);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($response === false || $httpCode !== 200) {
-            return null; // fetch itself failed, nothing to work with
-        }
-
-        $data = json_decode($response, true); // use it directly, don't round-trip through the file
-
-        @file_put_contents($cacheFile, $response); // best-effort save for next time; ignored if it fails
-    }
-
-    if (empty($data)) {
-        return null;
-    }
-
-    foreach ($data as $entry) {
-        if (strcasecmp($entry['ticker'], $symbol) === 0) {
-            return str_pad($entry['cik_str'], 10, '0', STR_PAD_LEFT);
-        }
-    }
-    return null;
-}
-
 
 // ---- Officers & directors from SEC insider filings (Form 3/4/5) ----
 // Used when Yahoo has no officer list. Returns [['name','role','date'], ...] for PEOPLE
