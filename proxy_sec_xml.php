@@ -5,6 +5,7 @@ require_once("regex-street-insider.php");
 
 error_reporting(E_ALL);
 
+if (!defined('NEWS_FUNCTIONS_ONLY')) {          // homework.php includes this file only for its functions
 
 $symbol=$_GET['symbol'];
 $originalSymbol=$_GET['originalSymbol']; 
@@ -13,6 +14,7 @@ $secCompanyName = preg_replace('/ /', '+', $secCompanyName);
 $secCompanyName = preg_replace("/<.*?>/", "", $secCompanyName); 
 $cikNumber = $_GET['cikNumber']; 
 $checkSec = $_GET['checkSec']; 
+}
 
 require_once(__DIR__ . '/yesterday-days.php');     // sets $yesterdayDays
 
@@ -458,6 +460,9 @@ function getStreetInsider($symbol, $yesterdayDays)
         $xmlStreetInsider=grabHTML('www.streetinsider.com', $rssStreetInsider);
         $xmlFinalObject = produce_XML_object_tree($xmlStreetInsider); 
 
+        // did a real feed come back? (a rejected or failed fetch has no headlines - that must never read as "no news")
+        $siFeedOk = ($xmlFinalObject !== false && isset($xmlFinalObject->channel->item) && count($xmlFinalObject->channel->item) > 0);
+
         $streetInsiderLink = $xmlFinalObject->channel->item{0}->link;
         $streetInsiderTitle = $xmlFinalObject->channel->item{0}->title;
 
@@ -585,6 +590,7 @@ function getStreetInsider($symbol, $yesterdayDays)
         }
 
         $streetInsiderNews .= "yesterdayDays is " . $yesterdayDays . "<br>"; 
+        if (!$siFeedOk) $streetInsiderNews .= "<!--SI_FAILED-->";               // invisible marker, saved with the copy
         $streetInsiderNews .= "<!--CLEAN_SI_JSON-->" . json_encode($siClean);   // cached in MySQL along with the HTML
 
         try 
@@ -609,12 +615,38 @@ function getStreetInsider($symbol, $yesterdayDays)
     $siParts = explode("<!--CLEAN_SI_JSON-->", $streetInsiderNews, 2);
     $streetInsiderNews = tidyRedLabels($siParts[0]);       // also tidies copies cached before the tidy-up existed
     $GLOBALS['streetInsiderClean'] = (count($siParts) == 2) ? json_decode($siParts[1], true) : null;
+    $GLOBALS['streetInsiderOk']    = (strpos($siParts[0], "<!--SI_FAILED-->") === false);   // fresh or saved copy
 
     return "<div style='height: 250px; width: 100%; overflow-y:auto; border-style: double !important; border-color: black !important; color: black;'>" . $streetInsiderNews . "</div>"; 
 
 } // end of getStreetInsider 
 
 
+
+// StreetInsider's answer for the screener homework: 'news', 'no_news' or 'unknown' (fetch failed - check by hand).
+// Same fetch, same MySQL copy and same skipped forms (Form 4, SC 13) as the StreetInsider box above, plus Form 144 / S-8.
+// Recent = the dates the box highlights: today (black) or any day back to the last trading day (blue).
+function streetInsiderNewsStatus($symbol, $yesterdayDays)
+{
+    getStreetInsider($symbol, $yesterdayDays);
+    $items = isset($GLOBALS['streetInsiderClean']) ? $GLOBALS['streetInsiderClean'] : null;
+    if (empty($GLOBALS['streetInsiderOk']) || !is_array($items)) {
+        return array('status' => 'unknown', 'items' => array());
+    }
+
+    $recentDates = array(get_yahoo_todays_trade_date());
+    for ($i = 1; $i <= $yesterdayDays; $i++) {
+        $recentDates[] = get_yahoo_trade_date($i);
+    }
+
+    $recent = array();
+    foreach ($items as $it) {
+        if (!in_array($it['date_et'], $recentDates, true)) continue;          // older than the last trading day
+        if (preg_match('/^form\s*(144|s-8)\b/i', $it['title'])) continue;   // routine filings aren't news
+        $recent[] = $it;
+    }
+    return array('status' => count($recent) ? 'news' : 'no_news', 'items' => $recent);
+}
 
 
 function getNewsQuantified($symbol, $yesterdayDays)
@@ -682,6 +714,7 @@ function getSecFilings($symbol, $originalSymbol, $yesterdayDays, $cikNumber, $se
 
 } // end of getSecFilings
 
+    if (!defined('NEWS_FUNCTIONS_ONLY')) {          // the page itself - skipped when homework.php includes this file
       $returnHtml = "<!DOCTYPE html>"; 
       $returnHtml .= "<html>";
       $returnHtml .= '<head>
@@ -773,7 +806,8 @@ function getSecFilings($symbol, $originalSymbol, $yesterdayDays, $cikNumber, $se
 
       $returnArray['streetinsider_clean'] = isset($streetInsiderClean) ? $streetInsiderClean : null;
 
-      echo json_encode($returnArray);       
+      echo json_encode($returnArray);  
+    }   // end of: if (!defined('NEWS_FUNCTIONS_ONLY'))           
 
 ?>
 
