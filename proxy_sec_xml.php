@@ -714,6 +714,54 @@ function getSecFilings($symbol, $originalSymbol, $yesterdayDays, $cikNumber, $se
 
 } // end of getSecFilings
 
+
+
+// The SEC's answer for the screener homework: 'news', 'no_news' or 'unknown' (check by hand).
+// Same scraper and CIK lookup as the SEC filings table. Recent = the scraper's own date rule
+// (scrape-sec-gov-full.py): today, any day back to the last trading day, and the last trading day
+// itself only if filed after 12:59 PM. Form 3/4/5, 144 and S-8 aren't news.
+function secNewsStatus($symbol, $yesterdayDays)
+{
+    $cik = getCikFromSec($symbol);
+    if (empty($cik)) $cik = "NOT_FOUND";                        // the scraper then looks the CIK up itself
+    getSecFilings($symbol, $symbol, $yesterdayDays, $cik, "");
+    $sec = isset($GLOBALS['secFilingsClean']) ? $GLOBALS['secFilingsClean'] : null;
+    if (empty($sec['found'])) {                                 // ETF / no CIK / SEC down / script crashed
+        return array('status' => 'unknown', 'items' => array(), 'why' => $sec ? $sec['status'] : 'no answer from the SEC script');
+    }
+
+    $filings = $sec['filings'];
+    if (!count($filings)) {                                     // nothing but insider forms in the newest filings - can't tell
+        return array('status' => 'unknown', 'items' => array(), 'why' => 'no filings to check');
+    }
+
+    $recent = array();
+    foreach ($filings as $f) {
+        if (!array_key_exists('recent', $f)) {                  // old scraper on the server - it doesn't say what's recent
+            return array('status' => 'unknown', 'items' => array(), 'why' => 'SEC scraper is out of date');
+        }
+        if (!$f['recent']) continue;                            // older than the scraper's recent-news rule
+        if (preg_match('/^(3|4|5|144|S-8)(\/A| POS)?$/i', trim($f['form']))) continue;   // routine filings aren't news
+        $items = trim((string) $f['items']);
+        $recent[] = array(
+            'date_et' => $f['date_et'],
+            'time_et' => $f['time_et'],
+            'title'   => trim($f['form'] . ' ' . $f['form_name'] . ($items !== '' ? ' (items ' . $items . ')' : '')),
+            'link'    => $f['link'],
+        );
+    }
+    if (count($recent)) {
+        return array('status' => 'news', 'items' => $recent);
+    }
+
+    // the scraper only reads the newest 9 filings: if even the oldest one it kept is recent, more may be cut off
+    $oldest = end($filings);
+    if (!empty($oldest['recent'])) {
+        return array('status' => 'unknown', 'items' => array(), 'why' => 'more recent filings than the scraper reads');
+    }
+    return array('status' => 'no_news', 'items' => array());
+}
+
     if (!defined('NEWS_FUNCTIONS_ONLY')) {          // the page itself - skipped when homework.php includes this file
       $returnHtml = "<!DOCTYPE html>"; 
       $returnHtml .= "<html>";
