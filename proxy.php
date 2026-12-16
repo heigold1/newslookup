@@ -9,6 +9,9 @@ require_once("country-codes.php");
 require_once('red-flag-check.php');
 require_once('regex-street-insider.php');          // for tidyRedLabels() - rounded news labels
 require_once('sec-cik.php');                       // getCikFromSec() - shared with homework.php
+require_once('yahoo-news.php');                    // getYahooNews() - shared with homework.php
+require_once('clean-news-item.php');               // cleanNewsItem() - Claude dump headlines
+require_once('seeking-alpha-news.php');            // getSeekingAlphaNews() - shared with homework.php
 
 libxml_use_internal_errors(true);
 
@@ -393,29 +396,6 @@ function curl_get_contents($url)
     curl_close($ch);
 
     return $data;
-}
-
-// Builds one untouched news item for the Claude dump:
-// original title + link, and the time converted properly to New York time (handles daylight saving).
-function cleanNewsItem($source, $title, $link, $pubDate)
-{
-    $item = array(
-        'source'       => $source,
-        'title'        => trim((string) $title),
-        'link'         => trim((string) $link),
-        'pub_date_raw' => trim((string) $pubDate),   // exactly as the RSS feed sent it (GMT)
-        'date_et'      => '',
-        'time_et'      => ''
-    );
-    try {
-        $dt = new DateTime($item['pub_date_raw']);
-        $dt->setTimezone(new DateTimeZone('America/New_York'));
-        $item['date_et'] = $dt->format('D, d M Y');    // e.g. "Fri, 13 Nov 2026"
-        $item['time_et'] = $dt->format('g:i A T');     // e.g. "8:09 PM EST"
-    } catch (Exception $e) {
-        // leave date/time blank if the feed's date can't be read
-    }
-    return $item;
 }
 
 // Same rule as the IB screener (C:\TWS API\...\MarketDataPanel.java): ((avg_volume > 200) && (symbol_length < 5) && (last > 0.10))
@@ -1032,20 +1012,11 @@ else if ($which_website == "yahoo")
     $companyName = $_GET['company_name']; 
     $companyNameArray = explode(" ", $companyName);
 
-      $venv_python = '/var/www/html/newslookup/venv/bin/python3';
-      $command = escapeshellcmd($venv_python . ' ./pythonscrape/scrape-yahoo-finance-rss.py ' . $symbol . ' ' . $yesterdayDays);
-      $allNews = shell_exec($command);
 
-      // ---- split off the untouched Yahoo headlines (for the Claude dump) before any highlighting ----
-      $yahooCleanNews = array();
-      $newsParts = explode("<!--CLEAN_NEWS_JSON-->", (string) $allNews, 2);
-      $allNews = $newsParts[0];
-      if (isset($newsParts[1])) {
-          $decoded = json_decode(trim($newsParts[1]), true);
-          if (is_array($decoded)) {
-              $yahooCleanNews = $decoded;
-          }
-      }
+      // Yahoo headlines - the scraper call lives in yahoo-news.php (shared with the screener homework)
+      $yahooNews = getYahooNews($symbol, $yesterdayDays);
+      $allNews = $yahooNews['html'];
+      $yahooCleanNews = is_array($yahooNews['clean']) ? $yahooNews['clean'] : array();   // untouched headlines for the Claude dump
 
       $country = "";
       $yahooFinanceSector = ""; 
@@ -1415,92 +1386,10 @@ else if ($which_website == "yahoo")
           $googleNewsFlag = "there is google news"; 
       }
 
-      /*** Seeking Alpha RSS Parse ***/ 
-
-
-      $rssSeekingAlpha = simplexml_load_file("https://seekingalpha.com/api/sa/combined/" . $originalSymbol . ".xml");
-
-      $seekingAlphaNews = "<ul class='newsSide'>";
-      $seekingAlphaNews .= "<li style='font-size: 20px !important; background-color: #00ff00;'>Seeking Alpha News</li>";
-
-      $classActionAdded = false;
-      $j = 0;
-      $saCleanNews = array();          // untouched Seeking Alpha headlines for the Claude dump 
-
-
-         if (isset($rssSeekingAlpha->channel->item) && count($rssSeekingAlpha->channel->item) > 0) {
-
-          foreach ($rssSeekingAlpha->channel->item as $feedItem) {
-            $j++;
-
-            // Convert time from GMT to AM/PM New York (handles EST/EDT automatically)
-            $convertedDate = new DateTime((string) $feedItem->pubDate);
-            $convertedDate->setTimezone(new DateTimeZone('America/New_York'));
-
-            $publicationDate = $feedItem->pubDate;
-            $publicationDate = preg_replace("/[0-9][0-9]\:[0-9][0-9]\:[0-9][0-9] \-[0-9][0-9][0-9][0-9]/", "", $publicationDate); 
-            $publicationTime = $convertedDate->format("g:i A");
-
-            $newsTitle = $feedItem->title; 
-
-            if (preg_match('/class.action/i', $newsTitle))
-            {
-                if ($classActionAdded == true)
-                {
-                  continue;              
-                }
-                else
-                {
-                  $classActionAdded = true;
-                }
-            }
-
-            // Untouched copy, saved BEFORE the title regex rules below
-            $saCleanNews[] = cleanNewsItem('Seeking Alpha', $feedItem->title, $feedItem->link, $feedItem->pubDate);
-
-            $seekingAlphaNews .= "<li "; 
-
-            // red/green highlighting for yesterday/today
-            for ($i = $yesterdayDays; $i >= 1; $i--)
-            {
-                if (preg_match('/(' .  get_yahoo_trade_date($i) . ')/', $publicationDate))
-                {
-                    $publicationTime = preg_replace('/PM/', '<span style="background-color: red; font-size: 18px;">PM</span>', $publicationTime); 
-                    if ($i == $yesterdayDays) 
-                    {
-                        $publicationTime = preg_replace('/AM/', '<span style="background-color: #00ff00; ; font-size: 18px;">AM</span>', $publicationTime); 
-                  
-                    }
-                    else
-                    {
-                        $publicationTime = preg_replace('/AM/', '<span style="background-color: red; font-size: 18px;">AM</span>', $publicationTime); 
-                    }  
-                }
-            }
-
-            if ($j % 2 == 1)
-            {
-              $seekingAlphaNews .=  "style='background-color: #ebd8bd; '"; 
-            };
-            
-            // if the regular expression contains (.*) then we need to do it per title, to avoid greedy regular expressions
-
-            $newsTitle = preg_replace('/ withdrawal(.*?)application/i', '<span style="font-size: 12px; background-color:red; color:black"><b> withdrawal $1 application (55%) </b></span> ', $newsTitle);
-            $newsTitle = preg_replace('/nasdaq rejects(.*?)listing/i', '<span style="font-size: 12px; background-color:red; color:black"><b>Nasdaq rejects $1 listing</span> If delisting tomorrow 65%, if delisting days away then 50-55%</b>&nbsp;', $newsTitle);
-
-            $seekingAlphaNews .= " ><a target='_blank' href='$feedItem->link'> " . $publicationDate . " " . $publicationTime . " - <br>" . $newsTitle . "</a><button onclick=\"prepareChatGPTQuestion('$symbol', '$feedItem->link')\" style='margin-left:5px;'>ChatGPT</button> <button onclick=\"prepareChatGPTEarn('$feedItem->link')\" style='margin-left:5px;'>EARN</button> <button onclick=\"prepareChatGPTMisc('$feedItem->link')\">MISC</button>";
-          }
-        }
-        else 
-        {
-            $seekingAlphaNews .= "<br><br><span style='font-size: 45px;'>NO ITEMS FOUND</span>"; 
-        }
-
-      $seekingAlphaNews .=  "</ul>";
-
-      $seekingAlphaNews .= "yesterdayDays = " . $yesterdayDays . "<br>"; 
-
-    /*** End of Seeking Alpha RSS Parse ***/ 
+      /*** Seeking Alpha news - lives in seeking-alpha-news.php (shared with the screener homework) ***/
+      $saNews = getSeekingAlphaNews($symbol, $originalSymbol, $yesterdayDays);
+      $seekingAlphaNews = $saNews['html'];
+      $saCleanNews = is_array($saNews['clean']) ? $saNews['clean'] : array();   // untouched headlines for the Claude dump
 
 
       $finalReturn = "<td valign='top' style='width: 50%' >" . str_replace('<a ', '<a target="_blank" onclick="return openPage(this.href)" ', $allNews) . '</td><td valign="top" style="width: 50%">' . $stockSplitsTable . $seekingAlphaNews . /* str_replace('<a ', '<a target="_blank" onclick="return openPage(this.href)" ', $googleNews) .  */  '</td>';

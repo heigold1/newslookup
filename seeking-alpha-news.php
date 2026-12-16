@@ -1,0 +1,115 @@
+<?php
+// Seeking Alpha news - shared by proxy.php (newslookup) and homework.php (screener homework).
+require_once(__DIR__ . '/clean-news-item.php');      // cleanNewsItem()
+
+// Seeking Alpha's own copy of the trade-date helper (never shared with another news source).
+// e.g. sa_trade_date(0) = today "Tue, 15 Dec 2026", sa_trade_date(1) = yesterday
+function sa_trade_date($daysBack)
+{
+    $week_day = date('l', strtotime("-" . $daysBack . " days"));
+    $week_day = mb_substr($week_day, 0, 3);
+    $month_day = date(', d M Y', strtotime("-" . $daysBack . " days"));
+    return $week_day . $month_day;
+}
+
+// Reads Seeking Alpha's RSS feed. Returns 'html' = the Seeking Alpha News box, and
+// 'clean' = the untouched headlines (each with its own 'recent' answer), or null if the feed didn't load.
+function getSeekingAlphaNews($symbol, $originalSymbol, $yesterdayDays)
+{
+      $rssSeekingAlpha = simplexml_load_file("https://seekingalpha.com/api/sa/combined/" . $originalSymbol . ".xml");
+
+      $seekingAlphaNews = "<ul class='newsSide'>";
+      $seekingAlphaNews .= "<li style='font-size: 20px !important; background-color: #00ff00;'>Seeking Alpha News</li>";
+
+      $classActionAdded = false;
+      $j = 0;
+      $saCleanNews = array();          // untouched Seeking Alpha headlines for the Claude dump
+
+
+         if (isset($rssSeekingAlpha->channel->item) && count($rssSeekingAlpha->channel->item) > 0) {
+
+          foreach ($rssSeekingAlpha->channel->item as $feedItem) {
+            $j++;
+
+            // Convert time from GMT to AM/PM New York (handles EST/EDT automatically)
+            $convertedDate = new DateTime((string) $feedItem->pubDate);
+            $convertedDate->setTimezone(new DateTimeZone('America/New_York'));
+
+            $publicationDate = $feedItem->pubDate;
+            $publicationDate = preg_replace("/[0-9][0-9]\:[0-9][0-9]\:[0-9][0-9] \-[0-9][0-9][0-9][0-9]/", "", $publicationDate);
+            $publicationTime = $convertedDate->format("g:i A");
+
+            $newsTitle = $feedItem->title;
+
+            if (preg_match('/class.action/i', $newsTitle))
+            {
+                if ($classActionAdded == true)
+                {
+                  continue;
+                }
+                else
+                {
+                  $classActionAdded = true;
+                }
+            }
+
+            // this headline's own recent-news answer for the screener homework - same rule as the colors:
+            // today (the page colors it black), any day in between, or the last trading day only if it came out in the PM
+            $itemRecent = (strpos($publicationDate, sa_trade_date(0)) !== false);
+            for ($i = $yesterdayDays; $i >= 1; $i--)
+            {
+                if (strpos($publicationDate, sa_trade_date($i)) !== false && ($i != $yesterdayDays || $convertedDate->format("A") == "PM"))
+                {
+                    $itemRecent = true;
+                }
+            }
+
+            // Untouched copy, saved BEFORE the title regex rules below
+            $cleanItem = cleanNewsItem('Seeking Alpha', $feedItem->title, $feedItem->link, $feedItem->pubDate);
+            $cleanItem['recent'] = $itemRecent;
+            $saCleanNews[] = $cleanItem;
+
+            $seekingAlphaNews .= "<li ";
+
+            // red/green highlighting for yesterday/today
+            for ($i = $yesterdayDays; $i >= 1; $i--)
+            {
+                if (preg_match('/(' .  sa_trade_date($i) . ')/', $publicationDate))
+                {
+                    $publicationTime = preg_replace('/PM/', '<span style="background-color: red; font-size: 18px;">PM</span>', $publicationTime);
+                    if ($i == $yesterdayDays)
+                    {
+                        $publicationTime = preg_replace('/AM/', '<span style="background-color: #00ff00; ; font-size: 18px;">AM</span>', $publicationTime);
+
+                    }
+                    else
+                    {
+                        $publicationTime = preg_replace('/AM/', '<span style="background-color: red; font-size: 18px;">AM</span>', $publicationTime);
+                    }
+                }
+            }
+
+            if ($j % 2 == 1)
+            {
+              $seekingAlphaNews .=  "style='background-color: #ebd8bd; '";
+            };
+
+            // if the regular expression contains (.*) then we need to do it per title, to avoid greedy regular expressions
+
+            $newsTitle = preg_replace('/ withdrawal(.*?)application/i', '<span style="font-size: 12px; background-color:red; color:black"><b> withdrawal $1 application (55%) </b></span> ', $newsTitle);
+            $newsTitle = preg_replace('/nasdaq rejects(.*?)listing/i', '<span style="font-size: 12px; background-color:red; color:black"><b>Nasdaq rejects $1 listing</span> If delisting tomorrow 65%, if delisting days away then 50-55%</b>&nbsp;', $newsTitle);
+
+            $seekingAlphaNews .= " ><a target='_blank' href='$feedItem->link'> " . $publicationDate . " " . $publicationTime . " - <br>" . $newsTitle . "</a><button onclick=\"prepareChatGPTQuestion('$symbol', '$feedItem->link')\" style='margin-left:5px;'>ChatGPT</button> <button onclick=\"prepareChatGPTEarn('$feedItem->link')\" style='margin-left:5px;'>EARN</button> <button onclick=\"prepareChatGPTMisc('$feedItem->link')\">MISC</button>";
+          }
+        }
+        else
+        {
+            $seekingAlphaNews .= "<br><br><span style='font-size: 45px;'>NO ITEMS FOUND</span>";
+        }
+
+      $seekingAlphaNews .=  "</ul>";
+
+      $seekingAlphaNews .= "yesterdayDays = " . $yesterdayDays . "<br>";
+
+      return array('html' => $seekingAlphaNews, 'clean' => ($rssSeekingAlpha === false) ? null : $saCleanNews);
+}
