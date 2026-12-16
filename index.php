@@ -26,6 +26,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.15.1/moment.min.js"></script>
 
   <!-- Your main script (AFTER the plugin) -->
+  <script src="js/corporate-actions.js?v=<?php echo @filemtime(__DIR__ . '/js/corporate-actions.js'); ?>"></script>
   <script src="js/mainscript.js?n=1"></script>
 
   <!-- Highcharts (optional) -->
