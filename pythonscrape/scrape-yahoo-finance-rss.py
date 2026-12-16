@@ -92,6 +92,7 @@ def parse_finance_page(symbol, yesterday_days):
     items = root.findall(".//item")
     if not items:
         print("<ul class='newsSide'><li style='font-size: 20px !important; background-color: #00ff00;'>Yahoo Finance News</li><br><br><span style='font-size:45px;'>NO ITEMS FOUND</span>");
+        print("<!--CLEAN_NEWS_JSON-->[]")     # the feed loaded but had no headlines (the screener homework treats that as check-by-hand)
         sys.exit(); 
 
 
@@ -115,8 +116,16 @@ def parse_finance_page(symbol, yesterday_days):
         else: 
           class_action = True 
 
+      # this headline's own recent-news answer for the screener homework - same rule as the colors below:
+      # today, any day in between, or the last trading day only if it came out in the PM
+      item_recent = get_yahoo_trade_date(0) in publication_date
+      for i in range(yesterday_days, 0, -1):
+        if get_yahoo_trade_date(i) in publication_date:
+          if i != yesterday_days or converted_date.hour >= 12:
+            item_recent = True
+
       # untouched copy for the Claude dump - saved BEFORE the title regex rules below
-      clean_news.append({"title": title, "link": link, "pub_date": pub_date_str})
+      clean_news.append({"title": title, "link": link, "pub_date": pub_date_str, "recent": item_recent})
 
       all_news += "<li " 
 
