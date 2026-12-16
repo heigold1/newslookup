@@ -122,6 +122,7 @@ function getSeekingAlphaNews($symbol, $originalSymbol, $yesterdayDays)
 function seekingAlphaNewsStatus($symbol, $yesterdayDays)
 {
     $news = getSeekingAlphaNews($symbol, $symbol, $yesterdayDays);
+    $GLOBALS['saHomeworkHeadlines'] = is_array($news['clean']) ? $news['clean'] : array();      // every headline, for the bankruptcy check
     if ($news['clean'] === null) {
         return array('status' => 'unknown', 'items' => array(), 'why' => 'Seeking Alpha feed failed');
     }

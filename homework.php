@@ -1,7 +1,7 @@
 <?php
 // Screener homework for one symbol - the screener (on localhost) calls this on AWS.
 // 1. the news sources, fastest first - stops at the first one that says news or ?
-// 2. only if every news source came back clean: the red flag checks (Asian, SPAC) - a red one makes the badge red
+// 2. only if every news source came back clean: the red flag checks (Asian, SPAC, bankruptcy) - a red one makes the badge red
 // Usage: homework.php?symbol=KAPA
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: http://localhost');     // only the screener on your PC may read the answer
@@ -12,6 +12,8 @@ if (!preg_match('/^[A-Z0-9.]{1,10}$/', $symbol)) {
     exit;
 }
 
+$exchange = strtolower(trim(isset($_GET['exchange']) ? $_GET['exchange'] : ''));   // "nasdaq" or "nyse" - the screener's table
+
 define('NEWS_FUNCTIONS_ONLY', true);             // proxy_sec_xml.php: load the functions, don't build its page
 ob_start();                                      // the news code can print warnings - keep them out of the answer
 require_once(__DIR__ . '/proxy_sec_xml.php');    // also sets $yesterdayDays
@@ -21,6 +23,7 @@ require_once(__DIR__ . '/seeking-alpha-news.php');   // seekingAlphaNewsStatus()
 require_once(__DIR__ . '/asian-check.php');      // asianHomeworkStatus()
 define('SPAC_FUNCTIONS_ONLY', true);             // spac-check.php: load the functions, don't print its page
 require_once(__DIR__ . '/spac-check.php');       // spacHomeworkStatus()
+require_once(__DIR__ . '/bankruptcy-check.php'); // bankruptcyHomeworkStatus()
 
 $sources = array();
 // sources in order - stop at the first one that says news or ? (only a clean run can turn green)
@@ -58,10 +61,11 @@ if ($overall === 'no_news') {
     $redList = array(
         'asian' => 'asianHomeworkStatus',
         'spac'  => 'spacHomeworkStatus',
+        'bankruptcy' => 'bankruptcyHomeworkStatus',
     );
     foreach ($redList as $name => $check) {
         $started = microtime(true);
-        $redChecks[$name] = $check($symbol);
+        $redChecks[$name] = $check($symbol, $exchange);       // only the bankruptcy check uses the exchange
         $redChecks[$name]['ms'] = (int) round((microtime(true) - $started) * 1000);
         if ($redChecks[$name]['status'] === 'red')     { $overall = 'red'; $redLabel = $redChecks[$name]['label']; break; }
         if ($redChecks[$name]['status'] === 'unknown') { $overall = 'unknown'; break; }
