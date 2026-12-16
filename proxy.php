@@ -1161,20 +1161,40 @@ else if ($which_website == "yahoo")
 
               // same person in either order: "Mr. Gerald T. Proehl" == "Proehl Gerald T"
               // same person despite order, spacing or degrees: "KangJyh Lee Ph.D." == "Lee Kang Jyh"
-              $nameKey = function ($n) {
+              // same person with a short first name: "Douglas W. Samuelson" == "Samuelson Doug"
+              $nameTokens = function ($n) {
                   $t = preg_split('/[^a-z]+/', strtolower($n), -1, PREG_SPLIT_NO_EMPTY);
-                  $t = array_filter($t, function ($w) {
+                  return array_values(array_filter($t, function ($w) {
                       return strlen($w) > 1 && !in_array($w, array('mr', 'mrs', 'ms', 'dr', 'prof', 'jr', 'sr', 'ii', 'iii', 'iv',
                                                                     'phd', 'ph', 'md', 'jd', 'cpa', 'cfa', 'mba', 'esq'));
-                  });
+                  }));
+              };
+              $letterKey = function ($t) {
                   $letters = str_split(implode('', $t));
                   sort($letters);
                   return implode('', $letters);
               };
-              $seen = array();
+              $sameName = function ($a, $b) use ($letterKey) {          // $a, $b = token arrays from $nameTokens
+                  if ($letterKey($a) === $letterKey($b)) return true;
+                  foreach ($a as $i => $x) {
+                      foreach ($b as $j => $y) {
+                          if ($x !== $y || strlen($x) < 3) continue;    // a shared surname...
+                          foreach ($a as $i2 => $x2) {
+                              foreach ($b as $j2 => $y2) {
+                                  if ($i2 === $i || $j2 === $j) continue;
+                                  $short = (strlen($x2) <= strlen($y2)) ? $x2 : $y2;
+                                  $long  = ($short === $x2) ? $y2 : $x2;
+                                  if (strlen($short) >= 3 && strpos($long, $short) === 0) return true;   // ...plus Doug/Douglas
+                              }
+                          }
+                      }
+                  }
+                  return false;
+              };
+              $seen = array();                                          // token arrays of everyone already listed
               foreach ($otherExecutives as $exec) {
                   if (!empty($exec['name'])) {
-                      $seen[$nameKey($exec['name'])] = true;
+                      $seen[] = $nameTokens($exec['name']);
                   }
               }
 
@@ -1185,9 +1205,12 @@ else if ($which_website == "yahoo")
                       $ceoRaw = $ins['name'];
                       $ceo    = $ins['name'];
                   }
-                  $k = $nameKey($ins['name']);
-                  if ($k === '' || isset($seen[$k])) continue;   // already on Yahoo's list
-                  $seen[$k] = true;
+                  $t = $nameTokens($ins['name']);
+                  if (!$t) continue;
+                  $dup = false;
+                  foreach ($seen as $s) { if ($sameName($t, $s)) { $dup = true; break; } }
+                  if ($dup) continue;                                   // already on Yahoo's list
+                  $seen[] = $t;
                   $otherExecutives[] = array('title' => $ins['role'], 'name' => $ins['name']);
                   $secAdded++;
               }
@@ -1225,7 +1248,7 @@ else if ($which_website == "yahoo")
           $descriptionRegex .= '<button onclick="prepareChineseJay(\'' . $symbol . '\',\''. addslashes($ceo). '\',\'' . addslashes($description) . '\')">Prepare Chinese Question</button>';   
 
 
-          $chineseSurnames = ["Li", "Wang", "Zhang", "Liu", "Chen", "Yang", "Huang", "Zhao", "Wu", "Zhou", "Xu", "Sun", "Ma", "Hu", "Gao", "Lin", "He", "Guo", "Luo", "Deng", "Long", "Kwan", "Yau", "Ho", "Tsu", "Qian", "Jie", "Tuo", "Ze", "Dongye", "Dao", "Du", "Zhi", "Xu", "Di", "Bo", "Du", "Duan", "Gao", "Cai", "Xiyong", "Hou", "Xiao", "Sui", "Ming", "Mei", "Phua", "Wing", "Fung", "Siu", "Lu", "Pun", "Ping", "Xiaoyan", "Mi", "Jin", "Chow", "Ching", "Chang", "Chan", "Kim", "Ly", "Zhai", "Yin", "Yan", "You", "Jiulong", "Yu", "Ngan", "Cheng", "Wong", "Hang", "Song", "Jinghua", "Xykis", "Zhaoying", "Lim", "Woon", "Ngee", "Tan", "Wook", "Suk", "Lee", "Kau", "Hwang", "Kan", "Teh", "Lau", "Tak", "Kee", "Chooi", "Phing", "Wai", "Jang", "Chai", "Zhamu", "Fang", "Teo", "Cheong", "Jia", "Jin", "Yee", "Won", "Hiew", "Gan", "Yong", "Sheng", "Tan", "Chuang", "Tang", "Gu", "Shao-Lee", "Chiao-Chieh", "Yinying", "Feng", "Ouyang", "Qi", "Zhu", "Shi", "Jiang", "Wei", "Tian", "Dong", "Liang", "Xie", "Cao", "Zeng", "Peng", "Shen", "Yuan", "Qin", "Xue", "Tao", "Ren", "Kong", "Mao", "Hao", "Leung", "Tsang", "Yip", "Kwok", "Cheung", "Ng", "Lam", "Chu", "Tse", "Fong", "Kwong", "Nguyen", "Tran", "Pham", "Liao", "Park", "Choi", "Kang", "Yoon", "Cho", "Shin", "Kwon", "Hsu", "Tsai", "Hsieh", "Hsiao", "Chiu", "Kuo", "Lai", "Chou"];
+          $chineseSurnames = ["Li", "Wang", "Zhang", "Liu", "Chen", "Yang", "Huang", "Zhao", "Wu", "Zhou", "Xu", "Sun", "Ma", "Hu", "Gao", "Lin", "He", "Guo", "Luo", "Deng", "Long", "Kwan", "Yau", "Ho", "Tsu", "Qian", "Jie", "Tuo", "Ze", "Dongye", "Dao", "Du", "Zhi", "Xu", "Di", "Bo", "Du", "Duan", "Gao", "Cai", "Xiyong", "Hou", "Xiao", "Sui", "Ming", "Mei", "Phua", "Wing", "Fung", "Siu", "Lu", "Pun", "Ping", "Xiaoyan", "Mi", "Jin", "Chow", "Ching", "Chang", "Chan", "Kim", "Ly", "Zhai", "Yin", "Yan", "You", "Jiulong", "Yu", "Ngan", "Cheng", "Wong", "Hang", "Song", "Jinghua", "Xykis", "Zhaoying", "Lim", "Woon", "Ngee", "Tan", "Wook", "Suk", "Lee", "Kau", "Hwang", "Kan", "Teh", "Lau", "Tak", "Kee", "Chooi", "Phing", "Wai", "Jang", "Chai", "Zhamu", "Fang", "Teo", "Cheong", "Jia", "Jin", "Yee", "Won", "Hiew", "Gan", "Yong", "Sheng", "Tan", "Chuang", "Tang", "Gu", "Shao-Lee", "Chiao-Chieh", "Yinying", "Feng", "Ouyang", "Qi", "Zhu", "Shi", "Jiang", "Wei", "Tian", "Dong", "Liang", "Xie", "Cao", "Zeng", "Peng", "Shen", "Yuan", "Qin", "Xue", "Tao", "Ren", "Kong", "Mao", "Hao", "Leung", "Tsang", "Yip", "Kwok", "Cheung", "Ng", "Lam", "Chu", "Tse", "Fong", "Kwong", "Nguyen", "Tran", "Pham", "Liao", "Park", "Choi", "Kang", "Yoon", "Cho", "Shin", "Kwon", "Hsu", "Bae", "Tsai", "Hsieh", "Hsiao", "Chiu", "Kuo", "Lai", "Chou","Han", "Oh", "Seo", "Jung", "Ji"];
 
           $surnamePattern = "/\b(" . implode("|", $chineseSurnames) . ")\b/i";
 
@@ -1252,6 +1275,7 @@ else if ($which_website == "yahoo")
           );
 
           if ($ceoHasChineseSurname || $descriptionContainsAsianCountry || $asianCheck['country_is_asian']) {
+            $asianCheck['ceo_box_red'] = true;              // tells the page to add an Asian red flag too
 
             if ($ceoRaw == null) {
                     $ceo = '<br><span style="display: inline-block; font-size: 50px; line-height: 1.1; background-color: red; padding: 2px 16px; margin: 4px 0; border-radius: 14px;">
@@ -1262,11 +1286,31 @@ else if ($which_website == "yahoo")
                 }
 
                 // small line under the CEO box: which officer/director names look Asian
+                // hover over "(of N officers/directors checked)" to see everyone who was checked, with titles
+                $titleByName = array();
+                foreach ($otherExecutives as $exec) {
+                    if (!empty($exec['name'])) $titleByName[removeHonorifics($exec['name'], $honorifics)] = $exec['title'] ?? '';
+                }
+                $tipRows = '';
+                foreach (array_unique($allNames) as $oneName) {
+                    $oneTitle = $titleByName[$oneName] ?? (($oneName === removeHonorifics($ceoRaw ?? '', $honorifics)) ? 'CEO' : '');
+                    $isAsian  = in_array($oneName, $asianMatchedNames, true);
+                    $tipRows .= '<span style="display: block; padding: 1px 8px;' . ($isAsian ? ' background-color: pink; font-weight: bold;' : '') . '">'
+                              . htmlspecialchars($oneName) . ($oneTitle !== '' ? ' - ' . htmlspecialchars($oneTitle) : '') . '</span>';
+                }
+                // hover box (a plain title tooltip can't be colored); position: fixed so the scrolling panel can't clip it
+                $tipShow = 'var t=this.nextElementSibling, r=this.getBoundingClientRect(); t.style.display=\'block\'; t.style.left=r.left+\'px\';'
+                         . ' t.style.top=((r.bottom+4+t.offsetHeight > window.innerHeight) ? (r.top-4-t.offsetHeight) : (r.bottom+4))+\'px\';';
+                $tipHide = 'this.nextElementSibling.style.display=\'none\';';
+
                 $ceo .= '<br><span style="font-size: 16px; font-weight: bold; color: #b00000;">Asian-pattern surnames: '
                       . (count($asianMatchedNames)
                             ? htmlspecialchars(implode(', ', $asianMatchedNames))
                             : 'none')
-                      . ' <span style="font-weight: normal; color: #555;">(of ' . count(array_unique($allNames)) . ' officers/directors checked)</span></span>';
+                      . ' <span onmouseenter="' . $tipShow . '" onmouseleave="' . $tipHide . '" style="font-weight: normal; color: #555; cursor: help; border-bottom: 1px dotted #555;">(of ' . count(array_unique($allNames)) . ' officers/directors checked)</span>'
+                      . '<span style="display: none; position: fixed; z-index: 200000; background-color: #fffff0; color: #000; border: 1px solid #888; box-shadow: 2px 2px 6px rgba(0,0,0,0.3); font-size: 13px; font-weight: normal; padding: 4px 0; white-space: nowrap;">'
+                      . '<span style="display: block; padding: 0 8px 3px 8px; color: #555;">Officers/directors checked (pink = Asian-pattern surname):</span>'
+                      . $tipRows . '</span></span>';
 
             } elseif ($ceoRaw == null) {
 

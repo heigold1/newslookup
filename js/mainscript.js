@@ -418,6 +418,84 @@ function runNewsAsianCheck(dump) {
         dump.asian_news_flag = flag;
         addRedFlag(flag, flagHtml);
     }
+
+    runBankruptcyCheck(dump);                                // same texts: Chapter 11 / bankruptcy on a NYSE / AMEX stock
+}
+
+
+// ---------- BANKRUPTCY NEWS ON A NYSE / NYSE AMERICAN (AMEX) STOCK ----------
+// Jay, on LVWR: "Asking me about LVWR on the NYSE with chapter 11 implications?"
+// Looks at the last BANKRUPTCY_NEWS_DAYS days of headlines (Yahoo, Seeking Alpha, StreetInsider, SEC filings),
+// the fetched text of the NEW articles and the company's own 8-K press releases.
+// A hit: a red flag + the big red modal (OK only), shown once per lookup. Runs again each time more text
+// arrives (it's called from runNewsAsianCheck), so the flag fills in as the articles and press releases load.
+var BANKRUPTCY_NEWS_DAYS = 30;
+var BANKRUPTCY_RE = /\b(chapter\s*(?:7|11|15)\b|bankrupt(?:cy|cies)?\b|insolven(?:t|cy)\b|receivership\b|debtor[- ]in[- ]possession\b|restructuring support agreement\b)/i;
+
+function cdIsNyseOrAmex(ex) {                    // E*TRADE's primaryExchange code
+    ex = String(ex || "").toUpperCase().replace(/[^A-Z]/g, "");
+    return /^(NYSE|NYS|NYQ|NYSEMKT|NYSEAMERICAN|AMEX|ASE|ASQ)$/.test(ex);
+}
+
+function runBankruptcyCheck(dump) {
+    if (!dump || dump !== claudeDump) return;               // a newer lookup has started - ignore
+    var ex = dump.etrade && dump.etrade.exchange;
+    if (!cdIsNyseOrAmex(ex)) return;                        // NYSE / AMEX only (Nasdaq and OTC are left alone)
+    var exName = "NYSE/AMEX";
+
+    var since = Date.now() / 1000 - BANKRUPTCY_NEWS_DAYS * 86400;
+    var nearCompany = cdCompanyNearMatcher((dump.etrade && dump.etrade.company_name) || "", dump.ticker);
+    var hits = [];                                          // {where, snip, link}
+
+    // the first mention in one text (needCompany: in other people's articles, the company must be named right next to it)
+    var check = function (where, text, link, needCompany) {
+        text = String(text || "");
+        var re = new RegExp(BANKRUPTCY_RE.source, "gi"), m;
+        while ((m = re.exec(text)) !== null) {
+            if (needCompany && !nearCompany(text, m.index, m.index + m[0].length)) continue;
+            var s = Math.max(0, m.index - 80), e = Math.min(text.length, m.index + m[0].length + 80);
+            var snip = (s > 0 ? "\u2026" : "") + text.slice(s, e).replace(/\s+/g, " ").trim() + (e < text.length ? "\u2026" : "");
+            hits.push({where: where, snip: snip, link: link || ""});
+            return;
+        }
+    };
+
+    $.each(dump.last_all_items || [], function (k, it) {
+        if (it.sec === null || it.sec < since) return;      // recent headlines only
+        if (it.src === "SEC" && /\b1\.03\b/.test(it.title || "")) {   // 8-K item 1.03 = Bankruptcy or Receivership
+            hits.push({where: "SEC " + it.when, snip: it.title + " - item 1.03 = BANKRUPTCY OR RECEIVERSHIP", link: it.link || ""});
+            return;
+        }
+        check(it.src + " " + it.when, it.title, it.link, false);
+    });
+    $.each((dump.articles && dump.articles.items) || [], function (k, a) { if (a.ok && a.text) check("Article", a.text, a.link, true); });
+    $.each((dump.sec_docs && dump.sec_docs.press_releases) || [], function (k, pr) { if (pr.text) check("SEC press release", pr.text, pr.link, false); });
+
+    dump.bankruptcy = {exchange: ex, hits: hits};
+    if (dump.bankruptcy_flag) removeRedFlag(dump.bankruptcy_flag);        // replace the previous box, if any
+    dump.bankruptcy_flag = null;
+    if (!hits.length) return;
+
+    var shown = hits.slice(0, 2);                           // just the 2 most recent
+    var more  = hits.length > shown.length ? " +" + (hits.length - shown.length) + " more" : "";
+    var linked = function (h, style) {
+        var t = cdEsc(h.where) + ": " + cdEsc(h.snip);
+        return h.link ? '<a href="' + cdEsc(h.link) + '" target="_blank" rel="noopener"' + (style ? ' style="' + style + '"' : '') + '>' + t + '</a>' : t;
+    };
+
+    var flag = "CHAPTER 11 / BANKRUPTCY NEWS ON A " + exName + " STOCK: " + $.map(shown, function (h) { return h.where + ": " + h.snip; }).join(" | ") + more;
+    var flagHtml = "CHAPTER 11 / BANKRUPTCY NEWS ON A " + cdEsc(exName) + " STOCK: " + $.map(shown, function (h) { return linked(h, ""); }).join(" | ") + cdEsc(more);
+    dump.bankruptcy_flag = flag;
+    addRedFlag(flag, flagHtml);
+
+    $("#bankruptcy-title").html("CHAPTER 11 / BANKRUPTCY NEWS &middot; " + cdEsc(exName));
+    $("#bankruptcy-text").html($.map(shown, function (h) {
+        return '<div style="margin: 0 0 12px 0;">' + linked(h, "color: white;") + '</div>';
+    }).join("") + (more ? '<div>' + cdEsc(more) + '</div>' : ''));
+    if (!dump.bankruptcy_modal_shown) {                     // pop up once per lookup; later runs just update the text
+        dump.bankruptcy_modal_shown = true;
+        document.getElementById('bankruptcy-modal').style.display = "block";
+    }
 }
 
 function newClaudeDump(ticker) {
@@ -866,6 +944,7 @@ function buildClaudeDump() {
     var newItems = $.grep(items, function (it) { return it.sec !== null && it.sec >= cutoffSec; });
     var oldItems = $.grep(items, function (it) { return !(it.sec !== null && it.sec >= cutoffSec); });
     cd.last_new_items   = newItems;          // kept for COPY LINKS and the article fetch
+    cd.last_all_items   = items;             // every headline/filing, newest first - for the bankruptcy check
     cd.last_cutoff_text = cutoffText;
     cd.last_cutoff_sec  = cutoffSec;         // kept for the Seeking Alpha headlines in the EARN prompt
 
@@ -2797,6 +2876,19 @@ $(function() {
               if (finalObject.red_flags === true) addRedFlag(finalObject.red_flag_text);
               else renderRedFlags();                                        // shows NO RED FLAGS if nothing else has been added
 
+              // the big red CEO box lit up (Asian-pattern surname / Asian country) - say so in the red flag box too
+              var acFlag = finalObject.asian_check;
+              if (acFlag && acFlag.ceo_box_red) {
+                  var why = [];
+                  if ((acFlag.executives_matched || []).length)
+                      why.push("ASIAN-PATTERN SURNAMES: " + acFlag.executives_matched.join(", ") + " (of " + acFlag.executives_checked + " officers/directors)");
+                  if (acFlag.country_is_asian)
+                      why.push("BASED IN " + acFlag.country);
+                  if ((acFlag.description_countries || []).length)
+                      why.push("DESCRIPTION MENTIONS " + acFlag.description_countries.join(", ").toUpperCase());
+                  addRedFlag("ASIAN CHECK: " + (why.length ? why.join(" \u00B7 ") : "CEO BOX IS RED"));
+              }
+
               runBlowoffCheck(cdSym);                                       // yesterday's blow-off pattern (daily bar + halts)
 
               cikNumber = finalObject.cik; 
@@ -3053,139 +3145,142 @@ $(function() {
 
 var corporateActionsStocks=
 {
-  "FULC": "REVERSE SPLIT HAPPENING IN 1 TRADING DAY!!!!!!!!!",
-  "BGL": "REVERSE SPLIT HAPPENING IN 1 TRADING DAY!!!!!!!!!",
-  "ZCMD": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
-  "RYET": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
-  "PCSA": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
-  "GMHS": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
-  "DGNX": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
-  "CENN": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
-  "MYSZ": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
-  "JDZG": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
-  "HPAI": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
-  "CYPH": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
-  "CETX": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
-  "BLNK": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
-  "NACB": "WAS LISTED 2 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "AIFC": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
-  "TGE": "REVERSE SPLIT 3 TRADING DAYS AGO!!!!!!!!!",
-  "PRZO": "REVERSE SPLIT 3 TRADING DAYS AGO!!!!!!!!!",
-  "AOMC": "SYMBOL CHANGE 3 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "TRLN": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "RITR": "SYMBOL CHANGE 4 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "RC": "REVERSE SPLIT 4 TRADING DAYS AGO!!!!!!!!!",
-  "APRE": "REVERSE SPLIT 4 TRADING DAYS AGO!!!!!!!!!",
-  "ZYMX": "SYMBOL CHANGE 5 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "YMAT": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "VWAV": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "VIVS": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "TSGB": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
-  "RYDE": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "OPNW": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "OMSW": "SYMBOL CHANGE 5 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "OGEN": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "MYND": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "LABT": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "FRSX": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "CIGL": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "ABTS": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
-  "SSTO": "SYMBOL CHANGE 6 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "MDXH": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
-  "INVZ": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
-  "FDVS": "SYMBOL CHANGE 6 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "CAN": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
-  "SUPA": "SYMBOL CHANGE 7 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "FCHL": "REVERSE SPLIT 7 TRADING DAYS AGO!!!!!!!!!",
-  "CRMTQ": "SYMBOL CHANGE 7 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "CHSN": "REVERSE SPLIT 7 TRADING DAYS AGO!!!!!!!!!",
-  "TOVX": "REVERSE SPLIT 8 TRADING DAYS AGO!!!!!!!!!",
-  "TGHL": "REVERSE SPLIT 8 TRADING DAYS AGO!!!!!!!!!",
-  "SXTP": "REVERSE SPLIT 8 TRADING DAYS AGO!!!!!!!!!",
-  "RACV": "WAS LISTED 8 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "AGXI": "WAS LISTED 8 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "VIVK": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
-  "TRUG": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
-  "HXHX": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
-  "CRIS": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
-  "WHLR": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "VBIO": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "POWB": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "NIVF": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "MTEN": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "GDHG": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "DDC": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "CHAI": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "BFRG": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
-  "YAAS": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "SPRC": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "SGLY": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "PFSA": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "INLF": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "INEO": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "HUDI": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "GMEX": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
-  "RMTX": "REVERSE SPLIT 13 TRADING DAYS AGO!!!!!!!!!",
-  "FNUC": "REVERSE SPLIT 13 TRADING DAYS AGO!!!!!!!!!",
-  "BFLR": "SYMBOL CHANGE 13 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "RBNE": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
-  "QSPC": "SYMBOL CHANGE 14 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "OBMT": "SYMBOL CHANGE 14 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "JAGX": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
-  "ISPC": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
-  "GFAI": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
-  "CODX": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
-  "CCTG": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
-  "VESI": "SYMBOL CHANGE 15 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "TOPP": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "SRTM": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "SMTK": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "RIME": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "PARA": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "LSTA": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "ITP": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "IMCC": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "EVRL": "SYMBOL CHANGE 15 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "CYAB": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "CLYD": "WAS LISTED 15 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "BRNX": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "BIP": "WAS LISTED 15 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "AVZO": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "AUUD": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "AEI": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
-  "SOS": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
-  "SONN": "WAS LISTED 16 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "NTCL": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
-  "NIXX": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
-  "MERCQ": "SYMBOL CHANGE 16 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "LICN": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
-  "GNS": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
-  "CZZL": "WAS LISTED 16 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "YFOR": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
-  "SNTI": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
-  "SCNI": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
-  "FMBM": "WAS LISTED 17 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "ANT": "WAS LISTED 17 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "ZOAR": "WAS LISTED 18 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "SPWR": "REVERSE SPLIT 18 TRADING DAYS AGO!!!!!!!!!",
-  "MKDW": "REVERSE SPLIT 18 TRADING DAYS AGO!!!!!!!!!",
-  "GUER": "WAS LISTED 18 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "VRSA": "SYMBOL CHANGE 19 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "TXR": "WAS LISTED 19 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
-  "SLQT": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
-  "RCT": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
-  "MOBX": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
-  "LOBO": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
-  "FCDH": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
-  "EDBL": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
-  "ACCH": "SYMBOL CHANGE 19 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "YMT": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
-  "SGRX": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
-  "PLCEQ": "SYMBOL CHANGE 20 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "NCT": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
-  "KALA": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
-  "HZN": "SYMBOL CHANGE 20 TRADING DAYS AGO!!! 38 PERCENT!!!",
-  "DFSC": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!"
+  "FULC": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
+  "BGL": "REVERSE SPLIT IS HAPPENING TODAY!!!!!!!!!",
+  "ZCMD": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "PCSA": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "OPTT": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "GMHS": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "FMND": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "FBLL": "WAS LISTED 7 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "DGNX": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "CENN": "REVERSE SPLIT 1 TRADING DAYS AGO!!!!!!!!!",
+  "AASE": "SYMBOL CHANGE 1 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "MYSZ": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
+  "JDZG": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
+  "HPAI": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
+  "CYPH": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
+  "CETX": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
+  "BLNK": "REVERSE SPLIT 2 TRADING DAYS AGO!!!!!!!!!",
+  "NACB": "WAS LISTED 3 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "AIFC": "REVERSE SPLIT 3 TRADING DAYS AGO!!!!!!!!!",
+  "TGE": "REVERSE SPLIT 4 TRADING DAYS AGO!!!!!!!!!",
+  "PRZO": "REVERSE SPLIT 4 TRADING DAYS AGO!!!!!!!!!",
+  "AOMC": "SYMBOL CHANGE 4 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "TRLN": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "RITR": "SYMBOL CHANGE 5 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "RC": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
+  "APRE": "REVERSE SPLIT 5 TRADING DAYS AGO!!!!!!!!!",
+  "ZYMX": "SYMBOL CHANGE 6 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "YMAT": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "VWAV": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "VIVS": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "TSGB": "REVERSE SPLIT 21 TRADING DAYS AGO!!!!!!!!!",
+  "RYDE": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "OPNW": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "OMSW": "SYMBOL CHANGE 6 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "OGEN": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "MYND": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "LABT": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "FRSX": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "CIGL": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "ABTS": "REVERSE SPLIT 6 TRADING DAYS AGO!!!!!!!!!",
+  "SSTO": "SYMBOL CHANGE 7 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "MDXH": "REVERSE SPLIT 7 TRADING DAYS AGO!!!!!!!!!",
+  "INVZ": "REVERSE SPLIT 7 TRADING DAYS AGO!!!!!!!!!",
+  "FDVS": "SYMBOL CHANGE 7 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "CAN": "REVERSE SPLIT 7 TRADING DAYS AGO!!!!!!!!!",
+  "SUPA": "SYMBOL CHANGE 8 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "FCHL": "REVERSE SPLIT 8 TRADING DAYS AGO!!!!!!!!!",
+  "CRMTQ": "SYMBOL CHANGE 8 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "CHSN": "REVERSE SPLIT 8 TRADING DAYS AGO!!!!!!!!!",
+  "TOVX": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
+  "TGHL": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
+  "SXTP": "REVERSE SPLIT 9 TRADING DAYS AGO!!!!!!!!!",
+  "RACV": "WAS LISTED 9 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "AGXI": "WAS LISTED 9 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "VIVK": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
+  "TRUG": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
+  "HXHX": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
+  "CRIS": "REVERSE SPLIT 10 TRADING DAYS AGO!!!!!!!!!",
+  "WHLR": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "VBIO": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "POWB": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "NIVF": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "MTEN": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "GDHG": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "DDC": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "CHAI": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "BFRG": "REVERSE SPLIT 11 TRADING DAYS AGO!!!!!!!!!",
+  "YAAS": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "SPRC": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "SGLY": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "PFSA": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "INLF": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "INEO": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "HUDI": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "GMEX": "REVERSE SPLIT 12 TRADING DAYS AGO!!!!!!!!!",
+  "RMTX": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
+  "FNUC": "REVERSE SPLIT 14 TRADING DAYS AGO!!!!!!!!!",
+  "BFLR": "SYMBOL CHANGE 14 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "RBNE": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
+  "QSPC": "SYMBOL CHANGE 15 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "OBMT": "SYMBOL CHANGE 15 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "JAGX": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
+  "ISPC": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
+  "GFAI": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
+  "CODX": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
+  "CCTG": "REVERSE SPLIT 15 TRADING DAYS AGO!!!!!!!!!",
+  "VESI": "SYMBOL CHANGE 16 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "TOPP": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "SRTM": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "SMTK": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "RIME": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "PARA": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "LSTA": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "ITP": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "IMCC": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "EVRL": "SYMBOL CHANGE 16 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "CYAB": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "CLYD": "WAS LISTED 16 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "BRNX": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "BIP": "WAS LISTED 16 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "AVZO": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "AUUD": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "AEI": "REVERSE SPLIT 16 TRADING DAYS AGO!!!!!!!!!",
+  "SOS": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
+  "SONN": "WAS LISTED 17 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "NTCL": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
+  "NIXX": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
+  "MERCQ": "SYMBOL CHANGE 17 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "LICN": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
+  "GNS": "REVERSE SPLIT 17 TRADING DAYS AGO!!!!!!!!!",
+  "CZZL": "WAS LISTED 17 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "YFOR": "REVERSE SPLIT 18 TRADING DAYS AGO!!!!!!!!!",
+  "SNTI": "REVERSE SPLIT 18 TRADING DAYS AGO!!!!!!!!!",
+  "SCNI": "REVERSE SPLIT 18 TRADING DAYS AGO!!!!!!!!!",
+  "FMBM": "WAS LISTED 18 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "ANT": "WAS LISTED 18 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "ZOAR": "WAS LISTED 19 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "SPWR": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
+  "MKDW": "REVERSE SPLIT 19 TRADING DAYS AGO!!!!!!!!!",
+  "GUER": "WAS LISTED 19 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "VRSA": "SYMBOL CHANGE 20 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "TXR": "WAS LISTED 20 TRADING DAYS AGO!!! AT LEAST 38 PERCENT!!!",
+  "SLQT": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
+  "RCT": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
+  "MOBX": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
+  "LOBO": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
+  "FCDH": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
+  "EDBL": "REVERSE SPLIT 20 TRADING DAYS AGO!!!!!!!!!",
+  "ACCH": "SYMBOL CHANGE 20 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "YMT": "REVERSE SPLIT 21 TRADING DAYS AGO!!!!!!!!!",
+  "SGRX": "REVERSE SPLIT 21 TRADING DAYS AGO!!!!!!!!!",
+  "PLCEQ": "SYMBOL CHANGE 21 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "NCT": "REVERSE SPLIT 21 TRADING DAYS AGO!!!!!!!!!",
+  "KALA": "REVERSE SPLIT 21 TRADING DAYS AGO!!!!!!!!!",
+  "HZN": "SYMBOL CHANGE 21 TRADING DAYS AGO!!! 38 PERCENT!!!",
+  "DFSC": "REVERSE SPLIT 21 TRADING DAYS AGO!!!!!!!!!"
 };
 
 claudeDump.sec.corporate_action = corporateActionsStocks[symbol] || null;
@@ -3899,6 +3994,11 @@ if (corporateActionsStocks.hasOwnProperty(symbol))
     $(document.body).on('click', '#blowoff-ok', function(){
         document.getElementById('blowoff-modal').style.display = "none";
     }); 
+
+    // Bankruptcy modal: closes ONLY with its OK button
+    $(document.body).on('click', '#bankruptcy-ok', function(){
+        document.getElementById('bankruptcy-modal').style.display = "none";
+    });
 
     // SPAC modal: closes ONLY with its OK button
     $(document.body).on('click', '#spac-ok', function(){

@@ -456,6 +456,18 @@
 
 </div> <!-- Blow-off modal -->
 
+<div id="bankruptcy-modal" class="modal" style="display: none; z-index: 100000; background-color: rgba(120,0,0,0.6);">
+
+  <!-- Modal content: closes ONLY with the OK button -->
+  <div style="background-color: #c00000; color: white; border: 6px solid #ffff00; width: 60%; margin: 8% auto; padding: 30px; text-align: center; font-family: Arial, sans-serif; line-height: 1.2;">
+    <div id="bankruptcy-title" style="font-size: 50px; font-weight: bold; line-height: 1.2; margin: 0 0 20px 0;">CHAPTER 11 / BANKRUPTCY NEWS</div>
+    <div id="bankruptcy-text" style="font-size: 24px; line-height: 1.3; margin: 0 0 15px 0; text-align: left;"></div>
+    <div style="font-size: 30px; font-weight: bold; line-height: 1.3; margin: 0 0 30px 0;">Jay: NYSE / AMEX with Chapter 11 implications - be careful.</div>
+    <button id="bankruptcy-ok" type="button" style="font-size: 36px; line-height: 1.2; padding: 10px 60px; cursor: pointer;">OK</button>
+  </div>
+
+</div> <!-- Bankruptcy modal -->
+
 
 <div id="spac-modal" class="modal" style="display: none; z-index: 100000; background-color: rgba(120,0,0,0.6);">
 
